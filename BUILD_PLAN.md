@@ -151,7 +151,8 @@ All need at least 8 non-empty values in the column. Otherwise: `insufficient_evi
 
 **D2 leading zeros.** At least 95% of values are plain digits (allowing for `N/A` and ZIP+4), and no plain-digit value is longer than width W. Then either:
 - *Surviving example:* at least one width-W value starts with 0, and at least 60% have width W → repair, 0.95; or
-- *Header:* `zip`, `zipcode`, `zip_code` or `fips`, with W = 5 and at least 60% at width 5 → repair, 0.90.
+- *Header:* `zip`, `zipcode`, `zip_code` or `fips`, with W = 5 and at least 25% at width 5 → repair, 0.90. (Lists from one region can be mostly 4-digit after damage.)
+- ZIPs below 00501 and FIPS codes below 01001 do not exist → flag, 0.70.
 - `postcode`, `postal` or `plz` under the same conditions → flag, 0.70.
 - More than two zeros missing → flag. No evidence → no finding.
 

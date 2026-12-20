@@ -9,7 +9,7 @@ import sys
 import traceback
 
 from silver_lining import __version__, excel
-from silver_lining.detectors import DETECTORS
+from silver_lining.detectors import all_detectors
 from silver_lining.errors import SilverLiningError, UsageError
 from silver_lining.profiler import TableProfile, shape_of
 from silver_lining.reader import Record, Table, open_table, unquote
@@ -121,26 +121,33 @@ def _open(args: argparse.Namespace) -> Table:
     return open_table(args.input, args.delimiter, args.header)
 
 
-def _run_scan(args: argparse.Namespace) -> int:
-    table = _open(args)
-    profile = TableProfile(table)
-    if not DETECTORS:
-        # An unfinished build must never call a file clean.
-        raise SilverLiningError("damage detection is not implemented yet")
-    scanner = Scanner(table, profile, DETECTORS, args.min_confidence)
-    for record in table.records():
-        scanner.check(record)
+def _make_scanner(table: Table, args: argparse.Namespace) -> Scanner:
+    return Scanner(table, TableProfile(table), all_detectors(args.modern_symbols),
+                   args.min_confidence)
+
+
+def _finish(scanner: Scanner, args: argparse.Namespace) -> int:
+    """Write and print the results, and choose the exit code."""
     if args.report:
         scanner.report.write_json(args.report)
-    if not args.quiet:
-        print(scanner.report.summary("scan"))
+    if not getattr(args, "quiet", False):
+        print(scanner.report.summary(args.command))
     return EXIT_DAMAGE if scanner.report.damaged_cells else EXIT_CLEAN
 
 
+def _run_scan(args: argparse.Namespace) -> int:
+    table = _open(args)
+    scanner = _make_scanner(table, args)
+    for record in table.records():
+        scanner.check(record)
+    return _finish(scanner, args)
+
+
 def _run_fix(args: argparse.Namespace) -> int:
-    for _ in _open(args).records():
-        pass
-    raise SilverLiningError("fix is not implemented yet")
+    table = _open(args)
+    scanner = _make_scanner(table, args)
+    write_copy(table, args.output, scanner.check)
+    return _finish(scanner, args)
 
 
 def _run_damage(args: argparse.Namespace) -> int:

@@ -16,6 +16,11 @@ MAX_FINDINGS = 10_000  # findings listed in the JSON; the counts are always comp
 MAX_COLUMNS_SHOWN = 20  # undamaged columns listed in the printed summary
 MAX_NAME_CHARS = 30
 
+KIND_LABELS = {
+    "gene_date": "genes turned into dates",
+    "leading_zero": "codes missing leading zeros",
+}
+
 
 class Report:
     """Collects findings in file order, so the result is always the same."""
@@ -81,19 +86,23 @@ class Report:
         lines += [f"warning: {warning}" for warning in profile.warnings]
         if not profile.rows:
             return "\n".join(lines + ["", "The file has no data rows."])
-        lines += [""] + self._column_lines() + [""]
+        lines += [""] + self._column_lines(command) + [""]
         if not self.damaged_cells:
             return "\n".join(lines + ["No damage found."])
         repairable, flagged = sum(self.repairable.values()), sum(self.flagged.values())
-        lines.append(f"{_count(self.damaged_cells, 'damaged cell')}: "
-                     f"{repairable:,} repairable, {flagged:,} need the original source.")
+        done = "repaired" if command == "fix" else "repairable"
+        lines.append(f"{_count(self.damaged_cells, 'damaged cell')}: {repairable:,} {done}, "
+                     f"{flagged:,} flagged for you to check.")
+        if command == "scan" and repairable:
+            lines.append("To write a repaired copy, run `fix` with `-o repaired.csv`.")
         return "\n".join(lines)
 
-    def _column_lines(self) -> list[str]:
+    def _column_lines(self, command: str) -> list[str]:
         damage: dict[int, list[str]] = {}
-        for counts, label in ((self.repairable, "repairable"), (self.flagged, "flagged only")):
+        for counts, label in ((self.repairable, "repaired" if command == "fix" else "repairable"),
+                              (self.flagged, "flagged")):
             for (index, kind), number in sorted(counts.items()):
-                damage.setdefault(index, []).append(f"{number:,} {kind} ({label})")
+                damage.setdefault(index, []).append(f"{number:,} {KIND_LABELS.get(kind, kind)} ({label})")
         shown = []
         clean = 0
         for index, column in enumerate(self.profile.columns):

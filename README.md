@@ -4,8 +4,16 @@ Excel silently changes CSV data: gene names become dates, ZIP codes lose their
 zeros. silver-lining finds that damage and undoes it only where the original
 value can be proven.
 
-**Status: under construction.** `damage` can simulate Excel on a clean file.
-`scan` and `fix` read and check files but do not look for damage yet.
+```
+Damaged   TP53, 2-Sep, ...   zip: 10001, 2134, ...
+Repaired  TP53, SEPT2, ...   zip: 10001, 02134, ...
+Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
+```
+
+**Status: in progress.** Damaged gene names and leading zeros are found and
+repaired. Long numbers, garbled accents and date serials are not covered yet.
+The rules have been tested against our own model of Excel, not yet against files
+saved by a real Excel.
 
 **Discipline:** Precision (Code Olympics Winter Championship 2026).
 
@@ -14,8 +22,53 @@ value can be proven.
 Needs Python 3.9 or newer. Nothing to install.
 
 ```
-python3 -m silver_lining --help
+python3 -m silver_lining scan data.csv                  # report only
+python3 -m silver_lining fix data.csv -o repaired.csv   # write a repaired copy
+python3 -m silver_lining damage clean.csv -o damaged.csv  # simulate Excel
 ```
+
+`scan` and `fix` also accept `--report report.json`, `--min-confidence` and
+`--modern-symbols` (repair to `SEPTIN2` instead of `SEPT2`). Use `--help` for the rest.
+
+## How it decides
+
+A cell is repaired only if all three are true:
+
+1. **The repair reproduces the damage.** Excel would turn `SEPT2` into `2-Sep`.
+2. **It is the only answer.** No other known original gives the same result.
+3. **The column supports it.** The rest of the column shows what belongs there.
+
+Otherwise the cell is left alone and reported with every possible original. Every
+byte outside a repaired cell stays the same. Your input file is never changed.
+
+| Damage | Evidence needed for a repair |
+|---|---|
+| `SEPT2` → `2-Sep` | At least 60% of the column's other distinct values are official gene symbols, and at least 5 are |
+| `02134` → `2134` | Some codes in the column still start with 0, or the header says ZIP or FIPS |
+
+Confidence is a fixed score for the kind of evidence, not a probability. Repairs
+need 0.90 by default.
+
+| Score | Meaning |
+|---|---|
+| 0.99 | One possible original, and the column itself proves the type |
+| 0.95 | One possible original, with strong but indirect evidence |
+| 0.90 | One possible original, but it relies on a header or a less usual date form |
+| 0.70 | Plausible. Flagged, unless you lower `--min-confidence` |
+| 0.50 | Several possible originals. Never repaired |
+
+## Damage it can't settle
+
+- `1-Mar` and `2-Mar` may each be two genes, so they are only flagged.
+- Unofficial gene names such as `OCT4` are flagged, not repaired.
+- A column mixing human and mouse spelling (`SEPT2`, `Sept2`) is only flagged.
+- A column with fewer than 8 values is not judged. Nor is a gene column that is
+  more than half dates, because it looks like a real date column.
+- If every zero was stripped and the header isn't ZIP or FIPS, the column looks
+  like ordinary numbers. **Nothing is reported.**
+- A `zip` column that mixes US codes with real 4-digit foreign codes would be
+  repaired wrongly.
+- Gene names in the header row are not checked.
 
 ## Run the tests
 

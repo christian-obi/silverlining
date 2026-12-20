@@ -66,6 +66,22 @@ class RejectedFilesTests(TempFolderTestCase):
 class AcceptedFilesTests(TempFolderTestCase):
     """Odd but valid input must be read correctly."""
 
+    def test_exit_codes(self):
+        cases = {
+            "header only": (b"a,b\n", 0, "no data rows"),
+            "uneven rows": (b"a,b\n1\n1,2,3\n", 0, "warning: 2 rows do not have 2 fields"),
+            "three rows": (b"gene\n2-Sep\n3-Sep\nTP53\n", 0, "insufficient evidence"),
+            "only dates": (b"gene\n" + b"1-Mar\n" * 50, 0, "No damage found"),
+            "not UTF-8": (b"a,b\ncaf\xe9,1\n", 0, "read as Windows-1252"),
+            "single column": (b"gene\nTP53\nEGFR\nMYC\nKRAS\nPTEN\nAKT1\nTNF\n2-Sep\n", 1,
+                              "1 repairable"),
+        }
+        for name, (content, code, text) in cases.items():
+            with self.subTest(name):
+                result = run_cli("scan", self.write(content))
+                self.assertEqual((result.returncode, result.stderr), (code, ""))
+                self.assertIn(text, result.stdout)
+
     def read_table(self, content):
         table = open_table(self.write(content))
         rows = [[unquote(raw) for raw in r.fields] for r in table.records() if r.row]

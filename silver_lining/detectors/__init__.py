@@ -7,13 +7,17 @@ Both are free of side effects, which keeps them easy to test.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Callable, Optional
 
+from silver_lining.detectors import genes, zeros
 from silver_lining.findings import Verdict
 from silver_lining.profiler import ColumnProfile
 
 Judge = Callable[[str], Optional[Verdict]]
 Detector = Callable[[ColumnProfile], Optional[Judge]]
 
-# In order of priority: the first detector to recognise a cell wins.
-DETECTORS: tuple[Detector, ...] = ()
+
+def all_detectors(modern_symbols: bool = False) -> tuple[Detector, ...]:
+    """Every detector, by priority: the first to recognise a cell wins."""
+    return (partial(genes.detect, modern=modern_symbols), zeros.detect)

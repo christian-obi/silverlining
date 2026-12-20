@@ -104,10 +104,11 @@ class SummaryTests(ScanTestCase):
         text = self.scan(self.content()).summary("scan")
         self.assertEqual(text, "\n".join([
             "silver-lining scan: input.csv (11 rows, 2 columns)", "",
-            "  a        text (100%)  1 fake (repairable); 1 fake (flagged only); "
-            "1 other (flagged only)",
+            "  a        text (100%)  1 fake (repairable); 1 fake (flagged); "
+            "1 other (flagged)",
             "  ignored  text (100%)", "",
-            "3 damaged cells: 1 repairable, 2 need the original source."]))
+            "3 damaged cells: 1 repairable, 2 flagged for you to check.",
+            "To write a repaired copy, run `fix` with `-o repaired.csv`."]))
 
     def test_clean_and_empty_files(self):
         self.assertIn("No damage found.", self.scan("a\n" + "ok\n" * 9).summary("scan"))
