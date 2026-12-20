@@ -10,7 +10,7 @@ import traceback
 
 from silver_lining import __version__, excel
 from silver_lining.detectors import all_detectors
-from silver_lining.errors import SilverLiningError, UsageError
+from silver_lining.errors import OutputError, SilverLiningError, UsageError
 from silver_lining.profiler import TableProfile, shape_of
 from silver_lining.reader import Record, Table, open_table, unquote
 from silver_lining.repair import write_copy
@@ -20,6 +20,8 @@ EXIT_CLEAN = 0  # ran, no damage found
 EXIT_DAMAGE = 1  # ran, damage found (scan) or repaired/flagged (fix)
 EXIT_INPUT = 2  # a file could not be read or written
 EXIT_USAGE = 3  # the command line was wrong
+EXIT_BUG = 4  # an error in silver-lining itself
+EXIT_INTERRUPTED = 130  # stopped with Ctrl-C, as shells report it
 
 COMMANDS = ("scan", "fix", "damage")
 DEFAULT_MIN_CONFIDENCE = 0.9
@@ -117,6 +119,17 @@ def _check_paths(args: argparse.Namespace) -> None:
         raise UsageError("the output and report paths are the same file")
 
 
+def _say(text: str) -> None:
+    """Print a result, even if the reader has gone, as in `... | head -1`."""
+    try:
+        print(text, flush=True)
+    except BrokenPipeError:
+        # Python flushes again on exit; give it somewhere harmless to write.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    except OSError as error:
+        raise OutputError(f"cannot print the result: {error.strerror}") from error
+
+
 def _open(args: argparse.Namespace) -> Table:
     return open_table(args.input, args.delimiter, args.header)
 
@@ -131,7 +144,7 @@ def _finish(scanner: Scanner, args: argparse.Namespace) -> int:
     if args.report:
         scanner.report.write_json(args.report)
     if not getattr(args, "quiet", False):
-        print(scanner.report.summary(args.command))
+        _say(scanner.report.summary(args.command))
     return EXIT_DAMAGE if scanner.report.damaged_cells else EXIT_CLEAN
 
 
@@ -168,7 +181,7 @@ def _run_damage(args: argparse.Namespace) -> int:
         return changes
 
     write_copy(table, args.output, damage_cells)
-    print(f"silver-lining damage: {changed:,} cells changed")
+    _say(f"silver-lining damage: {changed:,} cells changed")
     return EXIT_CLEAN
 
 
@@ -195,8 +208,6 @@ def main(argv: list[str] | None = None) -> int:
         argv.insert(0, "scan")
     # Read directly, because parsing may fail before args.debug exists.
     debug = "--debug" in argv
-    # A terminal that can't show a character gets an escape, not a crash.
-    sys.stdout.reconfigure(errors="backslashreplace")
     try:
         args = build_parser().parse_args(argv)
         if args.command is None:
@@ -209,3 +220,12 @@ def main(argv: list[str] | None = None) -> int:
         # A file name may contain line breaks; the message must stay on one line.
         print("error: " + " ".join(str(error).splitlines()), file=sys.stderr)
         return error.exit_code
+    except KeyboardInterrupt:
+        print("error: stopped", file=sys.stderr)
+        return EXIT_INTERRUPTED
+    except Exception as error:
+        if debug:
+            traceback.print_exc()
+        print(f"error: silver-lining has a bug ({type(error).__name__}); "
+              f"add --debug for details", file=sys.stderr)
+        return EXIT_BUG

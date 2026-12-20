@@ -149,6 +149,7 @@ class DialectTests(TempFolderTestCase):
             "single column": ("name\nbob\namy\n", ","),
             "commas in some text": ("note\nhello, you\nbye\nok\n", ","),
             "tabs with commas in the text": ("a\tb\tc\nx, y\t1\t2\nz, w\t3\t4\n", "\t"),
+            "a tie": ("a,b;c\nd,e;f\n", ","),
             "quoted commas": ('a;b\n"x,y,z";1\n"x,y,z";2\n', ";"),
         }
         for name, (text, expected) in cases.items():

@@ -83,6 +83,9 @@ need 0.90 by default.
   flagged. Codes with more than 3 digits before the E have usually been rounded.
 - A column made up only of date serials looks like ordinary numbers. **Nothing is
   reported.** The same goes for serials more than a year outside the column's dates.
+- Restored dates can widen a column's range, so a second `fix` may restore a few
+  more serials.
+- An ID that really ends in `000`, among IDs cut to end that way, is flagged too.
 - `03/04/2024` may be day or month first. If no date in the column settles it, its
   serials are flagged with both answers.
 - Excel has two date systems, four years apart. If a serial fits the column in
@@ -100,6 +103,27 @@ need 0.90 by default.
 python3 -m unittest discover -s tests -v
 ```
 
+This takes about 20 seconds. Beyond examples of each kind of damage, the suite:
+
+- damages and fixes 300 random tables, and checks that no clean cell changes, no
+  damage is missed outside the limits listed here, and every other byte is intact;
+- runs the tool on 2,000 corrupted files, which must never crash it;
+- scans clean columns that look damaged, which must give no findings;
+- fixes a 200,000-row file. Set `SILVER_FULL_PERF=1` for a million rows, or
+  `SILVER_SKIP_SLOW=1` to skip it.
+
+The random tables are damaged by our own model of Excel, so they show that the
+tool is consistent, not that the model is right. Only real Excel files can show that.
+
+`python3 tools/sabotage.py` tests the tests: it breaks 56 rules one at a time and
+checks that some test fails each time.
+
+## Speed
+
+Fixing 1,000,000 rows by 6 columns, with damage in every row, took 31 seconds on
+Python 3.9 and 21 on Python 3.14 (Apple M1). It used under 60 MB of memory, which
+does not grow with the number of rows.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -108,6 +132,8 @@ python3 -m unittest discover -s tests -v
 | 1 | Damage found, repaired or flagged |
 | 2 | A file could not be read or written |
 | 3 | The command line was wrong |
+| 4 | A bug in silver-lining itself |
+| 130 | Stopped with Ctrl-C |
 
 ## Reading files
 

@@ -1,12 +1,18 @@
 """The kinds of files a judge would try in order to break the tool."""
 
+import contextlib
+import io
 import os
 import random
+import subprocess
+import sys
 import unittest
+from unittest import mock
 
+from silver_lining.cli import main
 from silver_lining.reader import open_table, unquote
 from tests.helpers import TempFolderTestCase
-from tests.test_cli import run_cli
+from tests.test_cli import ROOT, run_cli
 
 
 class RejectedFilesTests(TempFolderTestCase):
@@ -32,6 +38,7 @@ class RejectedFilesTests(TempFolderTestCase):
             "only a UTF-16 BOM": (b"\xff\xfe", "no CSV content"),
             "PNG": (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + noise, "not a text CSV"),
             "noise without NUL": (noise, "not a text CSV"),
+            "zero byte in text": (b"a,b\n1,\x002\n", "not a text CSV"),
             "UTF-32": ("a,b\n".encode("utf-32"), "not a text CSV"),
             "half a UTF-16 character": (b"\xff\xfea\x00,", "not valid UTF-16 text"),
             "unclosed quote": (b'a,b\n1,2\n3,"x\n4,5\n', "line 3: unclosed quote"),
@@ -108,6 +115,85 @@ class AcceptedFilesTests(TempFolderTestCase):
     def test_nul_after_the_binary_check_is_kept(self):
         _, rows = self.read_table("h\n" + "a\n" * 9000 + "x\0y\n")
         self.assertEqual(rows[-1], ["x\0y"])
+
+
+class FuzzTests(TempFolderTestCase):
+    """Whatever the bytes, the tool ends with a documented exit code."""
+
+    def run_main(self, content):
+        out = self.path("out.csv")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main(["fix", self.write(content), "-o", out, "--report", self.path("r.json"),
+                         "--min-confidence", "0"])
+        self.assertIn(code, (0, 1, 2), (content, stderr.getvalue()))
+        self.assertEqual(stderr.getvalue().count("\n"), 1 if code == 2 else 0)
+        return code
+
+    def test_random_bytes_in_damaged_files(self):
+        rng = random.Random(1729)
+        rows = ["gene,zip,imei,code,due,text"]
+        for i in range(12):
+            rows.append(f"{rng.choice(['TP53', 'EGFR', 'MYC', 'KRAS', 'PTEN', 'AKT1'])},1000{i % 9},"
+                        f"3.59877E+14,{i % 9}A{i % 7},2024-03-{i + 10},cafÃ©")
+        rows.append('2-Sep,2134,359876543210123000,2.00E+05,45352,"don\u00e2\u20ac\u2122t"')
+        original = "\n".join(rows).encode("utf-8")
+        codes = set()
+        for _ in range(1500):
+            content = bytearray(original)
+            for _ in range(rng.randrange(1, 12)):
+                position = rng.randrange(len(content))
+                action = rng.randrange(3)
+                if action == 0:
+                    content[position] = rng.randrange(256)
+                elif action == 1:
+                    del content[position:position + rng.randrange(1, 30)]
+                else:
+                    content[position:position] = rng.choice((b'"', b"\n", b",", b"\xff", b";" * 20))
+            codes.add(self.run_main(bytes(content)))
+        self.assertEqual(codes, {0, 1, 2})  # so the fuzzing reached every outcome
+
+    def test_pure_noise(self):
+        rng = random.Random(1729)
+        for _ in range(500):
+            self.run_main(bytes(rng.randrange(256) for _ in range(rng.randrange(60))))
+
+
+class InterruptionTests(TempFolderTestCase):
+    def test_closed_pipe(self):
+        source = self.write("a,b\n" + "1,2\n" * 9)
+        read_end, write_end = os.pipe()
+        os.close(read_end)  # like `| head -1` after head has finished
+        try:
+            result = subprocess.run([sys.executable, "-m", "silver_lining", "scan", source],
+                                    cwd=ROOT, stdout=write_end, stderr=subprocess.PIPE,
+                                    timeout=60)
+        finally:
+            os.close(write_end)
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+
+    def test_unexpected_errors_and_ctrl_c(self):
+        source = self.write("a,b\n1,2\n")
+        for error, code, text in ((RuntimeError("x"), 4, "has a bug (RuntimeError)"),
+                                  (KeyboardInterrupt(), 130, "stopped")):
+            with self.subTest(code=code):
+                stderr = io.StringIO()
+                with mock.patch("silver_lining.cli.open_table", side_effect=error), \
+                        contextlib.redirect_stderr(stderr):
+                    self.assertEqual(main(["scan", source]), code)
+                self.assertRegex(stderr.getvalue(), r"\Aerror: [^\n]+\n\Z")
+                self.assertIn(text, stderr.getvalue())
+
+    def test_output_that_cannot_be_written(self):
+        source = self.write("a,b\n1,2\n")
+        missing = os.path.join(self.folder, "missing", "file")
+        for args in (["fix", source, "-o", missing], ["fix", source, "-o", self.folder],
+                     ["damage", source, "-o", missing], ["scan", source, "--report", missing]):
+            with self.subTest(args=args[0]):
+                result = run_cli(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertRegex(result.stderr, r"\Aerror: cannot write [^\n]+\n\Z")
+        self.assertEqual(os.listdir(self.folder), ["input.csv"])
 
 
 if __name__ == "__main__":

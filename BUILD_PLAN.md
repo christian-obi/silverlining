@@ -228,7 +228,7 @@ Agent times are estimates for Claude Code writing and testing the code. Human st
 - Round trip over 300 seeds. Check four properties:
   1. No clean cell changes.
   2. Each damaged cell is restored, flagged, or covered by a named limit.
-  3. Running `fix` twice changes nothing more.
+  3. Running `fix` twice changes nothing more (date serials far apart are a named exception).
   4. Bytes outside repaired cells are identical.
 - The generator must include whole-column damage and ambiguous values, not just easy cases.
 - Remaining hostile cases, unwritable output, closed pipes, and symlinked output paths.

@@ -73,6 +73,13 @@ class OutputSafetyTests(TempFolderTestCase):
         self.assertEqual(self.read(out), b"old result")
         self.assertEqual(sorted(os.listdir(self.folder)), ["input.csv", "out.csv"])
 
+    def test_ctrl_c_leaves_no_rubbish(self):
+        with self.assertRaises(KeyboardInterrupt):
+            with atomic_writer(self.path("out.csv"), "utf-8") as file:
+                file.write("half")
+                raise KeyboardInterrupt
+        self.assertEqual(os.listdir(self.folder), [])
+
     def test_bad_output_paths(self):
         table = open_table(self.write("a,b\n1,2\n"))
         for path in (self.folder, os.path.join(self.folder, "missing", "out.csv")):
