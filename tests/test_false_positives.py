@@ -47,6 +47,11 @@ CLEAN_COLUMNS = {
     "wei": [f"{n}000000000000000000" for n in range(1, 40)] + ["1500000000000000000"],
     "card": [str(rng.randrange(10 ** 15, 10 ** 16)) for _ in range(500)],
     "snowflake_id": [str(rng.randrange(10 ** 17, 10 ** 18)) for _ in range(2000)],
+    "event_date": ["1890-05-01", "1925-06-02", "1950-07-03"] * 5 + ["1950", "1925", "2024"],
+    "due": ["2024-03-01", "2024-04-01"] * 10 + ["20240501", "0", "7", "999"],
+    "joined": ["2024-03-01", "2024-04-01"] * 10 + ["90210"],  # a number, but no date near these
+    "part": ["2A5", "3B7", "2E5", "1E1"] * 10,
+    "time": ["45", "60", "120", "45352"] * 10,
     "measured": ["2E5", "6.02E+23", "1.5E-9", "3.00E+08"] * 10,
     "capitals": ["SÃO PAULO", "BELÉM", "MARANHÃO", "JOÃO"] * 10,
     "quotes": ["JOSÉ’S BAR", "un café…”", "Spaß“", "CAFÉ™", "« Â »", "日本語"] * 5,

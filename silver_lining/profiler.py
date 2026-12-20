@@ -6,11 +6,13 @@ column can be a single cell. Memory depends on the number of columns, not rows.
 
 from __future__ import annotations
 
+import datetime
 import re
 from collections import Counter
 from functools import lru_cache
 from typing import NamedTuple
 
+from silver_lining import dates
 from silver_lining.reader import RaggedRows, Table, unquote
 
 MIN_VALUES = 8  # with fewer values a column is not judged
@@ -76,6 +78,9 @@ class ColumnProfile:
         self.values = 0  # non-empty values
         self.non_ascii = 0  # values with any character outside ASCII
         self.shapes: Counter[Shape] = Counter()
+        # For each date format: how many values fit it, and the dates they span.
+        self.date_formats: Counter[str] = Counter()
+        self.date_range: dict[str, tuple[datetime.date, datetime.date]] = {}
         self.distinct: set[str] = set()  # the first MAX_DISTINCT different values
 
     def add(self, value: str) -> None:
@@ -85,9 +90,18 @@ class ColumnProfile:
         if not value.isascii():
             self.non_ascii += 1
         value = value[:MAX_VALUE_CHARS]
-        self.shapes[shape_of(value)] += 1
+        shape = shape_of(value)
+        self.shapes[shape] += 1
+        if shape.kind == "date":
+            self._add_date(value)
         if len(self.distinct) < MAX_DISTINCT:
             self.distinct.add(value)
+
+    def _add_date(self, value: str) -> None:
+        for name, date in dates.read(value):
+            self.date_formats[name] += 1
+            first, last = self.date_range.get(name, (date, date))
+            self.date_range[name] = (min(first, date), max(last, date))
 
     @property
     def judged(self) -> bool:

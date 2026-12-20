@@ -81,6 +81,15 @@ class FixTests(TempFolderTestCase):
                 self.assertIn(" 0 repaired", result.stdout)
                 self.assertEqual(self.read(out), self.read(source))
 
+    def test_dates_merged_from_a_clean_and_a_damaged_file(self):
+        clean = "due\n" + "".join(f"2024-{month:02d}-15\n" for month in range(1, 13))
+        damaged, source, out = self.path("damaged.csv"), self.path("merged.csv"), self.path("out.csv")
+        run_cli("damage", self.write(clean), "-o", damaged, "--serials")
+        merged = clean.encode() + self.read(damaged).split(b"\n", 1)[1][:24]  # 4 serials
+        self.write(merged, "merged.csv")
+        run_cli("fix", source, "-o", out)
+        self.assertEqual(self.read(out).decode(), clean + clean.split("\n", 1)[1][:44])
+
     def test_accents_are_restored_exactly(self):
         clean = os.path.join(ROOT, "fixtures", "real", "accents.clean.csv")
         damaged, fixed = self.path("damaged.csv"), self.path("fixed.csv")
@@ -106,6 +115,12 @@ class FixTests(TempFolderTestCase):
             "genes": {"human_symbol": genes, "mouse_symbol": {g.capitalize() for g in genes}},
             # Nothing in this column or its header proves a fixed width.
             "zips": {"code": {"04177", "08354", "00248"}},
+            # 02E5 and 20E4 look the same afterwards, and so do 1234E5 and 123E6.
+            "parts": {
+                "code_2_1": {"20E4", "02E5", "10E1", "30E5", "60E6"},
+                "code_4_1": {"1234E5", "1230E4", "1000E2", "9999E9", "1235E5", "1234E1",
+                             "6060E6"},
+            },
         }
         for name, expected in limits.items():
             clean = os.path.join(ROOT, "fixtures", "real", f"{name}.clean.csv")

@@ -10,8 +10,7 @@ Repaired  TP53, SEPT2, ...   zip: 10001, 02134, ...
 Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
 ```
 
-**Status: in progress.** Gene names, leading zeros, long numbers and garbled
-accents are covered. Date serials and part codes such as `2E5` are not yet.
+**Status: in progress.** All seven kinds of damage below are covered.
 The rules have been tested against our own model of Excel, not yet against files
 saved by a real Excel.
 
@@ -46,6 +45,8 @@ byte outside a repaired cell stays the same. Your input file is never changed.
 | `SEPT2` → `2-Sep` | At least 60% of the column's other distinct values are official gene symbols, and at least 5 are |
 | `02134` → `2134` | Some codes in the column still start with 0, or the header says ZIP or FIPS |
 | `café` → `cafÃ©` | The garbled text decodes exactly, and could not be ordinary text |
+| `2E5` → `2.00E+05` | At least 60% of the column is codes like `2A5`, and only one code in the forms used there fits |
+| `2024-03-01` → `45352` | At least 60% of the column is dates, their format is clear, and the result falls within a year of them |
 | `359876543210123` → `3.59877E+14` | Never repaired: the digits are gone. Flagged if the header says ID, account, IMEI or similar, or other cells hold long whole numbers |
 | `…123456` → `…123000` (over 15 digits) | Never repaired. Flagged if far more numbers end in zeros than chance allows |
 
@@ -78,6 +79,18 @@ need 0.90 by default.
   is only flagged, unless another cell in the column is certainly garbled.
 - A cell mixing garbled and correct accents is flagged, not repaired.
 - Text that shows garbled characters on purpose would be "repaired".
+- `2.00E+05` in a column of codes like `12A5` may be `20E4` or `02E5`, so it is
+  flagged. Codes with more than 3 digits before the E have usually been rounded.
+- A column made up only of date serials looks like ordinary numbers. **Nothing is
+  reported.** The same goes for serials more than a year outside the column's dates.
+- `03/04/2024` may be day or month first. If no date in the column settles it, its
+  serials are flagged with both answers.
+- Excel has two date systems, four years apart. If a serial fits the column in
+  both, it is flagged. Dates in the older 1904 system are only flagged.
+- Serials under 10000 (before May 1927) are only flagged, and numbers from 1500 to
+  2100 are taken as years. Serials with a time of day (`45352.5`) are ignored.
+- Dates that Excel only rewrote in another style are not detected, nor are lost
+  zeros at the end of a number (`1.10` → `1.1`).
 - Only UTF-8 misread as Windows-1252 is recognised, not other mix-ups.
 - The header row is not checked for damage.
 

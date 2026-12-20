@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import partial
 from typing import Callable, Optional
 
-from silver_lining.detectors import genes, longnums, mojibake, zeros
+from silver_lining.detectors import genes, longnums, mojibake, scicodes, serials, zeros
 from silver_lining.findings import Verdict
 from silver_lining.profiler import ColumnProfile
 
@@ -21,4 +21,5 @@ Detector = Callable[[ColumnProfile], Optional[Judge]]
 def all_detectors(modern_symbols: bool = False) -> tuple[Detector, ...]:
     """Every detector, by priority: the first to recognise a cell wins."""
     return (partial(genes.detect, modern=modern_symbols), zeros.detect,
-            longnums.detect_truncated, longnums.detect_scientific, mojibake.detect)
+            longnums.detect_truncated, longnums.detect_scientific, scicodes.detect,
+            serials.detect, mojibake.detect)

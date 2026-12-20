@@ -21,6 +21,8 @@ KIND_LABELS = {
     "leading_zero": "codes missing leading zeros",
     "truncated_15": "long numbers cut to 15 digits",
     "sci_notation": "long numbers rounded to 6 digits",
+    "sci_code": "codes turned into scientific notation",
+    "date_serial": "dates turned into serial numbers",
     "mojibake": "garbled texts",
 }
 

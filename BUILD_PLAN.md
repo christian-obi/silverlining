@@ -166,7 +166,9 @@ All need at least 8 non-empty values in the column. Otherwise: `insufficient_evi
 
 **D7 date serials.** At least 60% of values are real dates, and the converted serial falls within the column's date range plus or minus one year.
 - Only the 1900 system fits, and the column's date format is clear → repair, 0.95.
+- One serial that fits only one system settles it for the whole column.
 - Only 1904 fits → flag, 0.70. Both fit → flag, 0.50. Serial 60 → flag.
+- Numbers from 1500 to 2100 are taken as years. Serials under 10000 → flag.
 
 ---
 
