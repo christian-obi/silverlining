@@ -110,7 +110,7 @@ silver_lining/
   repair.py  report.py
   data/genes.py              date-prone symbols and every candidate
   data/hgnc_symbols.txt      approved and previous symbols (CC0, date recorded)
-tests/  fixtures/real/  fixtures/hostile/  tools/build_gene_data.py
+tests/  fixtures/real/  tools/build_gene_data.py     hostile files are built inside the tests
 README.md  FIXTURES.md  .github/workflows/tests.yml
 ```
 

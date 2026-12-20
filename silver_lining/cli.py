@@ -8,11 +8,12 @@ import sys
 import traceback
 
 from silver_lining import __version__
-from silver_lining.errors import InputError, SilverLiningError, UsageError
+from silver_lining.errors import SilverLiningError, UsageError
+from silver_lining.reader import open_table
 
 EXIT_CLEAN = 0  # ran, no damage found
 EXIT_DAMAGE = 1  # ran, damage found (scan) or repaired/flagged (fix)
-EXIT_INPUT = 2  # the input could not be used
+EXIT_INPUT = 2  # a file could not be read or written
 EXIT_USAGE = 3  # the command line was wrong
 
 COMMANDS = ("scan", "fix", "damage")
@@ -109,15 +110,23 @@ def _check_paths(args: argparse.Namespace) -> None:
 
 # The commands are filled in by later build phases. Until then they fail
 # loudly, so that an unfinished build can never report a file as clean.
+def _read_everything(args: argparse.Namespace) -> None:
+    for _ in open_table(args.input, args.delimiter, args.header).records():
+        pass
+
+
 def _run_scan(args: argparse.Namespace) -> int:
+    _read_everything(args)
     raise SilverLiningError("scan is not implemented yet")
 
 
 def _run_fix(args: argparse.Namespace) -> int:
+    _read_everything(args)
     raise SilverLiningError("fix is not implemented yet")
 
 
 def _run_damage(args: argparse.Namespace) -> int:
+    _read_everything(args)
     raise SilverLiningError("damage is not implemented yet")
 
 
@@ -134,11 +143,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command is None:
             raise UsageError("no command given; try --help")
         _check_paths(args)
-        if not os.path.exists(args.input):
-            raise InputError(f"file not found: {args.input}")
         return args.run(args)
     except SilverLiningError as error:
         if debug:
             traceback.print_exc()
-        print(f"error: {error}", file=sys.stderr)
+        # A file name may contain line breaks; the message must stay on one line.
+        print("error: " + " ".join(str(error).splitlines()), file=sys.stderr)
         return error.exit_code

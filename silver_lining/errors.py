@@ -11,6 +11,10 @@ class InputError(SilverLiningError):
     """The input file is missing, unreadable, or not a usable CSV."""
 
 
+class OutputError(SilverLiningError):
+    """A result file cannot be written."""
+
+
 class UsageError(SilverLiningError):
     """The command line itself is wrong."""
 
