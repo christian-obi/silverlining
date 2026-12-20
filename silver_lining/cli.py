@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import os
 import sys
 import traceback
 
-from silver_lining import __version__
+from silver_lining import __version__, excel
+from silver_lining.detectors import DETECTORS
 from silver_lining.errors import SilverLiningError, UsageError
-from silver_lining.reader import open_table
+from silver_lining.profiler import TableProfile, shape_of
+from silver_lining.reader import Record, Table, open_table, unquote
+from silver_lining.repair import write_copy
+from silver_lining.scanner import Scanner
 
 EXIT_CLEAN = 0  # ran, no damage found
 EXIT_DAMAGE = 1  # ran, damage found (scan) or repaired/flagged (fix)
@@ -85,6 +90,10 @@ def build_parser() -> argparse.ArgumentParser:
     damage = commands.add_parser("damage", parents=[common], allow_abbrev=False,
                                  help="simulate Excel's damage on a clean file")
     damage.add_argument("-o", "--output", metavar="FILE", required=True, help="damaged copy")
+    damage.add_argument("--mojibake", action="store_true",
+                        help="also garble accented text, as a wrong encoding would")
+    damage.add_argument("--serials", action="store_true",
+                        help="also turn ISO dates into serial numbers")
     damage.set_defaults(run=_run_damage)
     return parser
 
@@ -108,26 +117,67 @@ def _check_paths(args: argparse.Namespace) -> None:
         raise UsageError("the output and report paths are the same file")
 
 
-# The commands are filled in by later build phases. Until then they fail
-# loudly, so that an unfinished build can never report a file as clean.
-def _read_everything(args: argparse.Namespace) -> None:
-    for _ in open_table(args.input, args.delimiter, args.header).records():
-        pass
+def _open(args: argparse.Namespace) -> Table:
+    return open_table(args.input, args.delimiter, args.header)
 
 
 def _run_scan(args: argparse.Namespace) -> int:
-    _read_everything(args)
-    raise SilverLiningError("scan is not implemented yet")
+    table = _open(args)
+    profile = TableProfile(table)
+    if not DETECTORS:
+        # An unfinished build must never call a file clean.
+        raise SilverLiningError("damage detection is not implemented yet")
+    scanner = Scanner(table, profile, DETECTORS, args.min_confidence)
+    for record in table.records():
+        scanner.check(record)
+    if args.report:
+        scanner.report.write_json(args.report)
+    if not args.quiet:
+        print(scanner.report.summary("scan"))
+    return EXIT_DAMAGE if scanner.report.damaged_cells else EXIT_CLEAN
 
 
 def _run_fix(args: argparse.Namespace) -> int:
-    _read_everything(args)
+    for _ in _open(args).records():
+        pass
     raise SilverLiningError("fix is not implemented yet")
 
 
 def _run_damage(args: argparse.Namespace) -> int:
-    _read_everything(args)
-    raise SilverLiningError("damage is not implemented yet")
+    table = _open(args)
+    changed = 0
+
+    def damage_cells(record: Record) -> dict[int, str]:
+        """Excel damages headers too, but the simulation leaves them readable."""
+        nonlocal changed
+        changes = {}
+        if record.row:
+            for index, raw in enumerate(record.fields):
+                value = unquote(raw)
+                damaged = _damage_value(value, args.mojibake, args.serials)
+                if damaged != value and table.can_encode(damaged):
+                    changes[index] = damaged
+        changed += len(changes)
+        return changes
+
+    write_copy(table, args.output, damage_cells)
+    print(f"silver-lining damage: {changed:,} cells changed")
+    return EXIT_CLEAN
+
+
+def _damage_value(value: str, mojibake: bool, serials: bool) -> str:
+    if serials and len(value) == 10 and shape_of(value).detail == "iso":
+        try:
+            serial = excel.as_serial(datetime.date.fromisoformat(value))
+        except ValueError:  # an impossible date such as 2023-02-30 stays text
+            serial = None
+        return value if serial is None else str(serial)
+    if mojibake and not value.isascii():
+        try:
+            return excel.misread_utf8(value)
+        except UnicodeEncodeError:  # bytes that were never valid text
+            return value
+    return excel.open_and_save(value)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -138,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
         argv.insert(0, "scan")
     # Read directly, because parsing may fail before args.debug exists.
     debug = "--debug" in argv
+    # A terminal that can't show a character gets an escape, not a crash.
+    sys.stdout.reconfigure(errors="backslashreplace")
     try:
         args = build_parser().parse_args(argv)
         if args.command is None:

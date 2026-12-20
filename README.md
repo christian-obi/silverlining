@@ -4,8 +4,8 @@ Excel silently changes CSV data: gene names become dates, ZIP codes lose their
 zeros. silver-lining finds that damage and undoes it only where the original
 value can be proven.
 
-**Status: under construction.** Files are read and checked, but `scan`, `fix`
-and `damage` do not look for or repair damage yet.
+**Status: under construction.** `damage` can simulate Excel on a clean file.
+`scan` and `fix` read and check files but do not look for damage yet.
 
 **Discipline:** Precision (Code Olympics Winter Championship 2026).
 

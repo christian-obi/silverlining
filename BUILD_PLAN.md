@@ -106,6 +106,7 @@ silver_lining/
   excel.py                   the model of Excel: forward damage functions
   profiler.py                exact counts and column evidence
   findings.py                Finding, evidence levels, uniqueness check
+  scanner.py                 pass 2: run the detectors a column qualified for
   detectors/                 genes, zeros, longnums, mojibake, serials, scicodes
   repair.py  report.py
   data/genes.py              date-prone symbols and every candidate
