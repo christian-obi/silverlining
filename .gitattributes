@@ -1,0 +1,2 @@
+# Fixtures are evidence: git must never change their bytes or line endings.
+fixtures/** -text
