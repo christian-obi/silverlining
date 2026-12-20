@@ -156,13 +156,13 @@ All need at least 8 non-empty values in the column. Otherwise: `insufficient_evi
 - `postcode`, `postal` or `plz` under the same conditions → flag, 0.70.
 - More than two zeros missing → flag. No evidence → no finding.
 
-**D3 truncated long numbers.** Integers over 15 digits whose digits after the 15th are all zero. Chance alone gives a rate of 10^-(n-15). Flag when at least 5 cells match and the rate is at least 5 times chance. Never repaired.
+**D3 truncated long numbers.** Integers over 15 digits whose digits after the 15th are all zero. Chance alone gives a rate of 10^-(n-15). Flag when the probability of so many by chance is at most 0.001, judging each length alone. Never repaired.
 
 **D4 scientific notation.** Values shaped like Excel's General format (up to 5 decimals, exponent 11 or more). The column must also contain plain integers of 12+ digits or have an ID header (`imei`, `ean`, `upc`, `gtin`, `barcode`, `tracking`, `account`, `id`). Never repaired.
 
 **D5 codes such as `2E5`.** At least 60% of values share one digit-letter-digit shape, such as `2A5`. Generate every `E` code of that shape and keep those that Excel would turn into this text. One left → repair, 0.95. Several → flag. Example: in a `12A5` column, `1.20E+08` can only be `12E7`, but `2.00E+05` is `02E5` or `20E4`.
 
-**D6 mojibake.** Map the cell to cp1252 bytes and decode as strict UTF-8. Success, with a shorter result and no control characters → repair, 0.95. Repeat once for double encoding. If the repair can't be written in the file's own encoding → flag. `SÃO PAULO` is rejected naturally. Text *about* mojibake is a known limit.
+**D6 mojibake.** Map the cell to cp1252 bytes and decode as strict UTF-8. Success, with no control characters, and text that could not be real as it stands → repair, 0.95. Repeat until nothing is garbled. Some real text decodes by accident (`JOSÉ’S`), so it is left alone; `KÃ–LN` needs a certain example elsewhere in the column, else flag, 0.70. If the repair can't be written in the file's own encoding → flag. `SÃO PAULO` is rejected naturally. Text *about* mojibake is a known limit.
 
 **D7 date serials.** At least 60% of values are real dates, and the converted serial falls within the column's date range plus or minus one year.
 - Only the 1900 system fits, and the column's date format is clear → repair, 0.95.

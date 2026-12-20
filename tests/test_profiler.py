@@ -24,6 +24,7 @@ class ShapeTests(unittest.TestCase):
             "359876543210123": Shape("integer", 15),
             "359876543210123000": Shape("integer", 18, 0, False, True),
             "359876543210123001": Shape("integer", 18),
+            "359876543210000000": Shape("integer", 18, 0, False, True, True),
             "3.59877E+14": Shape("scientific", 14, 5),
             "2.00E+05": Shape("scientific", 5, 2),
             "1E+15": Shape("scientific", 15, 0),

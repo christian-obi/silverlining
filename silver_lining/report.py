@@ -19,6 +19,9 @@ MAX_NAME_CHARS = 30
 KIND_LABELS = {
     "gene_date": "genes turned into dates",
     "leading_zero": "codes missing leading zeros",
+    "truncated_15": "long numbers cut to 15 digits",
+    "sci_notation": "long numbers rounded to 6 digits",
+    "mojibake": "garbled texts",
 }
 
 

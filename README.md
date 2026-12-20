@@ -10,8 +10,8 @@ Repaired  TP53, SEPT2, ...   zip: 10001, 02134, ...
 Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
 ```
 
-**Status: in progress.** Damaged gene names and leading zeros are found and
-repaired. Long numbers, garbled accents and date serials are not covered yet.
+**Status: in progress.** Gene names, leading zeros, long numbers and garbled
+accents are covered. Date serials and part codes such as `2E5` are not yet.
 The rules have been tested against our own model of Excel, not yet against files
 saved by a real Excel.
 
@@ -45,6 +45,9 @@ byte outside a repaired cell stays the same. Your input file is never changed.
 |---|---|
 | `SEPT2` → `2-Sep` | At least 60% of the column's other distinct values are official gene symbols, and at least 5 are |
 | `02134` → `2134` | Some codes in the column still start with 0, or the header says ZIP or FIPS |
+| `café` → `cafÃ©` | The garbled text decodes exactly, and could not be ordinary text |
+| `359876543210123` → `3.59877E+14` | Never repaired: the digits are gone. Flagged if the header says ID, account, IMEI or similar, or other cells hold long whole numbers |
+| `…123456` → `…123000` (over 15 digits) | Never repaired. Flagged if far more numbers end in zeros than chance allows |
 
 Confidence is a fixed score for the kind of evidence, not a probability. Repairs
 need 0.90 by default.
@@ -68,7 +71,15 @@ need 0.90 by default.
   like ordinary numbers. **Nothing is reported.**
 - A `zip` column that mixes US codes with real 4-digit foreign codes would be
   repaired wrongly.
-- Gene names in the header row are not checked.
+- Long numbers in scientific notation under any other header, with no intact
+  long number in the column, look like measurements. **Nothing is reported.**
+- One or two cut-off IDs among many intact ones can be put down to chance.
+- `KÃ–LN` may be a garbled `KÖLN`, but `MANHÃ–TARDE` is real Portuguese. Such text
+  is only flagged, unless another cell in the column is certainly garbled.
+- A cell mixing garbled and correct accents is flagged, not repaired.
+- Text that shows garbled characters on purpose would be "repaired".
+- Only UTF-8 misread as Windows-1252 is recognised, not other mix-ups.
+- The header row is not checked for damage.
 
 ## Run the tests
 

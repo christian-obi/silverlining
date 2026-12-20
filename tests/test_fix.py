@@ -68,6 +68,35 @@ class FixTests(TempFolderTestCase):
         self.assertEqual([(f["row"], f["column"], f["repaired"]) for f in report["findings"]],
                          [(8, "symbol", "SEPT2"), (8, "zip", "02134"), (9, "symbol", None)])
 
+    def test_lost_digits_are_flagged_and_never_changed(self):
+        """A clean copy of the IDs is available here, but not to the tool."""
+        ids = rows_of(os.path.join(ROOT, "fixtures", "real", "imei.clean.csv"))
+        plain = "id_18\n" + "".join(f"{row['id_18'][:15]}000\n" for row in ids)
+        scientific = "imei\n" + "3.59877E+14\n" * 10
+        for name, content in (("Number format", plain), ("General format", scientific)):
+            with self.subTest(name):
+                source, out = self.write(content), self.path("out.csv")
+                result = run_cli("fix", source, "-o", out, "--min-confidence", "0")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(" 0 repaired", result.stdout)
+                self.assertEqual(self.read(out), self.read(source))
+
+    def test_accents_are_restored_exactly(self):
+        clean = os.path.join(ROOT, "fixtures", "real", "accents.clean.csv")
+        damaged, fixed = self.path("damaged.csv"), self.path("fixed.csv")
+        run_cli("damage", clean, "-o", damaged, "--mojibake")
+        self.assertNotEqual(self.read(damaged), self.read(clean))
+        run_cli("fix", damaged, "-o", fixed)
+        self.assertEqual(self.read(fixed), self.read(clean))
+
+    def test_repair_that_the_encoding_cannot_store_is_only_flagged(self):
+        # In this Windows-1252 file, é can be written but 日 can't.
+        text = "t\n" + "caf\xe9\n" * 9 + "cafÃ©\næ—¥\n"
+        source, out = self.write(text.encode("cp1252")), self.path("out.csv")
+        result = run_cli("fix", source, "-o", out)
+        self.assertIn("1 repaired, 1 flagged", result.stdout)
+        self.assertEqual(self.read(out).decode("cp1252"), text.replace("cafÃ©", "café"))
+
     def test_damaged_fixtures_are_restored_except_for_known_limits(self):
         """Simulated damage only. Real Excel files are checked separately."""
         # Ambiguous symbols and unofficial aliases stay flagged.

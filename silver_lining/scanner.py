@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Iterable
 
 from silver_lining.detectors import Detector, Judge
@@ -16,6 +17,7 @@ class Scanner:
 
     def __init__(self, table: Table, profile: TableProfile, detectors: Iterable[Detector],
                  min_confidence: float):
+        self.table = table
         self.report = Report(table, profile)
         self.min_confidence = min_confidence
         self.judges: list[tuple[int, str, list[Judge]]] = []
@@ -40,6 +42,9 @@ class Scanner:
                 verdict = judge(value)
                 if verdict is None:
                     continue
+                if verdict.repaired is not None and not self.table.can_encode(verdict.repaired):
+                    verdict = replace(verdict, repaired=None, reason=verdict.reason
+                                      + "; but this file's encoding can't store the result")
                 repairable = (verdict.repaired is not None
                               and verdict.confidence >= self.min_confidence)
                 if repairable:

@@ -8,9 +8,8 @@ column is.
 
 from __future__ import annotations
 
-import re
-
 from silver_lining import excel
+from silver_lining.detectors.headers import subject
 from silver_lining.findings import HEADER, STRONG, WEAK, Verdict, explain
 from silver_lining.profiler import ColumnProfile
 
@@ -81,18 +80,10 @@ def detect(column: ColumnProfile):
 
 
 def _header_evidence(name: str) -> tuple[float, int]:
-    """Confidence given by a header, and the smallest code it allows.
-
-    Only the last word counts: "billing_zip" holds ZIP codes, "zip_size" doesn't.
-    """
-    name = re.sub(r"#\d+$", "", name)  # the suffix given to repeated headers
-    name = re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower()
-    words = re.findall(r"[a-z]+", name)
-    if len(words) > 1 and words[-1] in ("code", "codes"):
-        words.pop()
-    last = words[-1] if words else ""
-    if last in ("zip", "zips", "zipcode", "zipcodes"):
+    """Confidence given by a header, and the smallest code it allows."""
+    word = subject(name, ("code", "codes"))
+    if word in ("zip", "zips", "zipcode", "zipcodes"):
         return HEADER, ZIP_MINIMUM
-    if last == "fips":
+    if word == "fips":
         return HEADER, FIPS_MINIMUM
-    return (WEAK, 0) if last in _POSTAL_WORDS else (0.0, 0)
+    return (WEAK, 0) if word in _POSTAL_WORDS else (0.0, 0)

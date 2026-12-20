@@ -43,8 +43,13 @@ CLEAN_COLUMNS = {
     "plus4": ["02134-1000", "10001-2000", "00501-3000"] * 10,
     "version": ["1.10", "1.1", "2.0", "10.4"] * 10,
     # Science and text
+    "luminosity": ["3.828E+26", "1.2E+31", "4.5E+30"] * 10,
+    "wei": [f"{n}000000000000000000" for n in range(1, 40)] + ["1500000000000000000"],
+    "card": [str(rng.randrange(10 ** 15, 10 ** 16)) for _ in range(500)],
+    "snowflake_id": [str(rng.randrange(10 ** 17, 10 ** 18)) for _ in range(2000)],
     "measured": ["2E5", "6.02E+23", "1.5E-9", "3.00E+08"] * 10,
     "capitals": ["SÃO PAULO", "BELÉM", "MARANHÃO", "JOÃO"] * 10,
+    "quotes": ["JOSÉ’S BAR", "un café…”", "Spaß“", "CAFÉ™", "« Â »", "日本語"] * 5,
     "gene": ["TP53", "BRCA1", "SEPT2", "SEPTIN2", "MARCH1", "DEC1", "EGFR", "MYC"] * 5,
     "entrez": ["7157", "672", "1956", "4609", "45352", "3845"] * 10,
     "mostly_empty": ["2-Sep"] + [""] * 99,

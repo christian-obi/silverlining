@@ -41,6 +41,7 @@ class Shape(NamedTuple):
     detail: int | str = 0  # scientific: decimals. code: digits after the letter. date: style
     leading_zero: bool = False  # integers only
     zero_tail: bool = False  # integers over 15 digits whose extra digits are all 0
+    round: bool = False  # the same, but with at least three more zeros before that
 
 
 TEXT = Shape("text")
@@ -50,8 +51,9 @@ TEXT = Shape("text")
 def shape_of(value: str) -> Shape:
     """Classify a value of at most MAX_VALUE_CHARS characters."""
     if value.isascii() and value.isdigit():
+        zero_tail = len(value) > 15 and not value[15:].strip("0")
         return Shape("integer", len(value), 0, value[0] == "0" and len(value) > 1,
-                     len(value) > 15 and not value[15:].strip("0"))
+                     zero_tail, zero_tail and value[12:15] == "000")
     if not any(character in "0123456789" for character in value):
         return TEXT
     match = _SCIENTIFIC.fullmatch(value)
@@ -72,14 +74,17 @@ class ColumnProfile:
     def __init__(self, name: str):
         self.name = name
         self.values = 0  # non-empty values
+        self.non_ascii = 0  # values with any character outside ASCII
         self.shapes: Counter[Shape] = Counter()
         self.distinct: set[str] = set()  # the first MAX_DISTINCT different values
 
     def add(self, value: str) -> None:
         if not value or value.isspace():
             return
-        value = value[:MAX_VALUE_CHARS]
         self.values += 1
+        if not value.isascii():
+            self.non_ascii += 1
+        value = value[:MAX_VALUE_CHARS]
         self.shapes[shape_of(value)] += 1
         if len(self.distinct) < MAX_DISTINCT:
             self.distinct.add(value)
