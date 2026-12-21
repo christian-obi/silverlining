@@ -83,9 +83,10 @@ class ColumnTests(unittest.TestCase):
 
     def test_date_formats_and_range(self):
         column = profile_of(["3/4/2024", "13/4/2024", "2024-01-01 10:00", "30/2/2024"])
-        self.assertEqual(column.date_formats, {"D/M/YYYY": 2, "M/D/YYYY": 1})
+        self.assertEqual(column.date_formats, {"D/M/YYYY": 2, "M/D/YYYY": 1,
+                                               "YYYY-MM-DD HH:MM": 1, "YYYY-MM-DD H:MM": 1})
         self.assertEqual(column.date_range["D/M/YYYY"],
-                         (datetime.date(2024, 4, 3), datetime.date(2024, 4, 13)))
+                         (datetime.datetime(2024, 4, 3), datetime.datetime(2024, 4, 13)))
 
     def test_memory_per_column_is_bounded(self):
         column = profile_of(str(i) for i in range(5000))

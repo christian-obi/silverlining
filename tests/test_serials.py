@@ -22,7 +22,7 @@ def result(*args):
 
 class ReadDateTests(unittest.TestCase):
     def test_every_possible_reading(self):
-        day = datetime.date
+        day = datetime.datetime
         cases = {
             "2024-03-01": {("YYYY-MM-DD", day(2024, 3, 1))},
             "3/4/2024": {("D/M/YYYY", day(2024, 4, 3)), ("M/D/YYYY", day(2024, 3, 4))},
@@ -32,7 +32,24 @@ class ReadDateTests(unittest.TestCase):
             "1-Mar-29": {("D-Mon-YY", day(2029, 3, 1))},
             "1-Mar-30": {("D-Mon-YY", day(1930, 3, 1))},
             "2023-02-29": set(), "1/04/2024": set(), "1-Mar": set(), "x": set(),
-            "2024-03-01 10:00": set(),
+            "2024-03-01 10:00": {("YYYY-MM-DD HH:MM", day(2024, 3, 1, 10)),
+                                 ("YYYY-MM-DD H:MM", day(2024, 3, 1, 10))},
+            "1.3.2024": {("D.M.YYYY", day(2024, 3, 1))},
+            "01.03.24": {("DD.MM.YY", day(2024, 3, 1))},
+            "3/1/24": {("D/M/YY", day(2024, 1, 3)), ("M/D/YY", day(2024, 3, 1))},
+            "2024/03/01": {("YYYY/MM/DD", day(2024, 3, 1))},
+            "1 Mar 2024": {("D Mon YYYY", day(2024, 3, 1))},
+            "01 Mar 2024": {("DD Mon YYYY", day(2024, 3, 1))},
+            "1 March 2024": {("D Month YYYY", day(2024, 3, 1))},
+            "Mar 1, 2024": {("Mon D, YYYY", day(2024, 3, 1))},
+            "March 1, 2024": {("Month D, YYYY", day(2024, 3, 1))},
+            "2024-03-01T10:00:00": {("YYYY-MM-DDTHH:MM:SS", day(2024, 3, 1, 10))},
+            "3/1/2024 2:30 PM": {("D/M/YYYY H:MM AM/PM", day(2024, 1, 3, 14, 30)),
+                                 ("M/D/YYYY H:MM AM/PM", day(2024, 3, 1, 14, 30))},
+            "3/1/2024 12:00 AM": {("D/M/YYYY H:MM AM/PM", day(2024, 1, 3)),
+                                  ("M/D/YYYY H:MM AM/PM", day(2024, 3, 1))},
+            "2024-03-01 24:00": set(), "3/1/2024 13:00 PM": set(), "Mar 1 2024": set(),
+            "1 Mars 2024": set(), "2024-3-1": set(),
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
@@ -121,3 +138,52 @@ class SerialTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MoreFormatTests(unittest.TestCase):
+    """Formats beyond ISO and slashes, and dates with a time."""
+
+    def test_formats(self):
+        march = [datetime.date(2024, 3, day) for day in range(1, 29, 2)]
+        for name, expected in (("D.M.YYYY", "15.3.2024"), ("DD.MM.YY", "15.03.24"),
+                               ("M/D/YY", "3/15/24"), ("YYYY/MM/DD", "2024/03/15"),
+                               ("D Mon YYYY", "15 Mar 2024"), ("Mon D, YYYY", "Mar 15, 2024"),
+                               ("Month D, YYYY", "March 15, 2024"),
+                               ("YYYY-MM-DD HH:MM", "2024-03-15 00:00")):
+            with self.subTest(name):
+                others = [dates.FORMATS[name](day) for day in march]
+                self.assertEqual(result("45366", others), (expected, 0.95))
+
+    def test_whole_serial_in_a_date_time_column_is_midnight(self):
+        others = [f"2024-03-{day:02d} {day:02d}:30" for day in range(1, 13)]
+        self.assertEqual(result("45366", others), ("2024-03-15 00:00", 0.95))
+
+
+class TimeFractionTests(unittest.TestCase):
+    """45352.5 is 2024-03-01 12:00, but Excel may have rounded the time."""
+
+    TIMED = [f"2024-03-{day:02d} {day:02d}:30" for day in range(1, 13)]
+
+    def test_flagged_with_the_time_never_repaired(self):
+        for value, expected in (("45352.5", "2024-03-01 12:00"),
+                                ("45352.5208333333", "2024-03-01 12:30"),
+                                ("45352.520833333336", "2024-03-01 12:30"),
+                                ("45352.123", "2024-03-01 02:57")):
+            with self.subTest(value):
+                verdict = judge(value, self.TIMED)
+                self.assertEqual((verdict.repaired, verdict.candidates, verdict.confidence),
+                                 (None, (expected,), 0.70))
+
+    def test_too_few_decimals(self):
+        verdict = judge("45352.52", self.TIMED)
+        self.assertEqual((verdict.candidates, verdict.confidence), ((), 0.50))
+
+    def test_seconds(self):
+        others = [f"2024-03-{day:02d} {day:02d}:30:{day:02d}" for day in range(1, 13)]
+        self.assertEqual(judge("45352.5000115741", others).candidates, ("2024-03-01 12:00:01",))
+
+    def test_not_in_a_column_of_dates_alone(self):
+        self.assertIsNone(judge("45352.5"))
+
+    def test_far_from_the_column_dates(self):
+        self.assertIsNone(judge("12345.5", self.TIMED))

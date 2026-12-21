@@ -7,14 +7,22 @@ from functools import lru_cache
 from typing import NamedTuple
 
 _MONTH = "(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+_MONTH_NAME = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]{0,6}"
 _DAY = "(?:0?[1-9]|[12][0-9]|3[01])"
-_TIME = "(?:[ T][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?"
+_NUM_MONTH = "(?:0?[1-9]|1[0-2])"
+_YEAR = "(?:[0-9]{2}|[0-9]{4})"
+_TIME = "(?:[ T][0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?: [AP]M)?)?"
 _DATE_STYLES = {
     "iso": re.compile(rf"[0-9]{{4}}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]){_TIME}"),
+    "year-slash": re.compile(rf"[0-9]{{4}}/(?:0[1-9]|1[0-2])/(?:0[1-9]|[12][0-9]|3[01]){_TIME}"),
     "slash": re.compile(rf"{_DAY}/{_DAY}/[0-9]{{4}}{_TIME}"),
+    "slash-short": re.compile(rf"{_DAY}/{_DAY}/[0-9]{{2}}{_TIME}"),
+    "dotted": re.compile(rf"{_DAY}\.{_NUM_MONTH}\.{_YEAR}{_TIME}"),
     "day-month": re.compile(rf"{_DAY}-{_MONTH}"),
     "month-day": re.compile(rf"{_MONTH}-{_DAY}"),
-    "day-month-year": re.compile(rf"{_DAY}-{_MONTH}-(?:[0-9]{{2}}|[0-9]{{4}})"),
+    "day-month-year": re.compile(rf"{_DAY}-{_MONTH}-{_YEAR}{_TIME}"),
+    "day-name-year": re.compile(rf"{_DAY} {_MONTH_NAME} [0-9]{{4}}{_TIME}"),
+    "name-day-year": re.compile(rf"{_MONTH_NAME} {_DAY}, [0-9]{{4}}{_TIME}"),
 }
 _SCIENTIFIC = re.compile(r"-?[0-9](?:\.([0-9]+))?[Ee]\+([0-9]{2,3})")
 _CODE = re.compile(r"([0-9]+)([A-Za-z])([0-9]+)")

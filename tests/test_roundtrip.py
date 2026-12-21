@@ -99,7 +99,8 @@ class RoundTripTests(TempFolderTestCase):
         encoding = quoting.choice(("utf-8", "utf-8-sig", "utf-16-le"))
         lines = [delimiter.join(names)]
         for row in cells:
-            lines.append(delimiter.join(f'"{v}"' if quoting.random() < 0.3 else v for v in row))
+            lines.append(delimiter.join(f'"{v}"' if quoting.random() < 0.3 or delimiter in v
+                                        else v for v in row))
         content = (ending.join(lines) + ending).encode(encoding)
         return b"\xff\xfe" + content if encoding == "utf-16-le" else content
 
