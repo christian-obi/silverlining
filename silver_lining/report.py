@@ -18,14 +18,14 @@ MAX_NAME_CHARS = 30
 
 TYPE_LABELS = {"gene_symbol": "gene symbols"}
 
-KIND_LABELS = {
-    "gene_date": "genes turned into dates",
-    "leading_zero": "codes missing leading zeros",
-    "truncated_15": "long numbers cut to 15 digits",
-    "sci_notation": "long numbers rounded to 6 digits",
-    "sci_code": "codes turned into scientific notation",
-    "date_serial": "dates turned into serial numbers",
-    "mojibake": "garbled texts",
+KIND_LABELS = {  # (one, more than one)
+    "gene_date": ("gene turned into a date", "genes turned into dates"),
+    "leading_zero": ("code missing leading zeros", "codes missing leading zeros"),
+    "truncated_15": ("long number cut to 15 digits", "long numbers cut to 15 digits"),
+    "sci_notation": ("long number rounded to 6 digits", "long numbers rounded to 6 digits"),
+    "sci_code": ("code turned into scientific notation", "codes turned into scientific notation"),
+    "date_serial": ("date turned into a serial number", "dates turned into serial numbers"),
+    "mojibake": ("garbled text", "garbled texts"),
 }
 
 
@@ -110,7 +110,9 @@ class Report:
         for counts, label in ((self.repairable, "repaired" if command == "fix" else "repairable"),
                               (self.flagged, "flagged")):
             for (index, kind), number in sorted(counts.items()):
-                damage.setdefault(index, []).append(f"{number:,} {KIND_LABELS.get(kind, kind)} ({label})")
+                one, many = KIND_LABELS.get(kind, (kind, kind))
+                damage.setdefault(index, []).append(
+                    f"{number:,} {one if number == 1 else many} ({label})")
         shown = []
         clean = 0
         for index, column in enumerate(self.profile.columns):

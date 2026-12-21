@@ -77,6 +77,16 @@ class FixTests(TempFolderTestCase):
         self.assertIn("1 repaired, 1 flagged", result.stdout)
         self.assertEqual(self.read(out).decode(), content.replace("2-Sep", "SEPT2"))
 
+    def test_demo_in_the_readme(self):
+        """examples/demo.csv: everything restored except 1-Mar, which is two genes."""
+        out = self.path("out.csv")
+        result = run_cli("fix", os.path.join(ROOT, "examples", "demo.csv"), "-o", out)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("24 damaged cells: 23 repaired, 1 flagged", result.stdout)
+        with open(os.path.join(ROOT, "examples", "demo.clean.csv"), "rb") as file:
+            clean = file.read()
+        self.assertEqual(self.read(out), clean.replace(b"MARCH1,", b"1-Mar,"))
+
     def test_sep_line_is_kept(self):
         genes = ["TP53", "EGFR", "MYC", "KRAS", "PTEN", "AKT1", "TNF", "IL6"]
         content = "sep=;\r\nsymbol;n\r\n" + "".join(f"{g};1,5\r\n" for g in genes) + "2-Sep;2\r\n"

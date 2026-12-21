@@ -10,43 +10,69 @@ Repaired  TP53, SEPT2, ...   zip: 10001, 02134, ...
 Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
 ```
 
-**Status: in progress.** All seven kinds of damage below are covered.
+**Discipline:** Precision (Code Olympics Winter Championship 2026).
+Python 3.9 or newer, standard library only. Nothing to install.
 
-**Measured on real published data.** The test used 87 supplementary workbooks
-from PLOS journals. A published study had found gene names turned into dates by
-Excel in each of them. The workbooks have 250 sheets.
+## For judges
+
+Three commands, run from the project folder. Each prints a result you can check
+against what is written here.
+
+| What it shows | Command | Time | Expected result |
+|---|---|---|---|
+| The tool working | `python3 -m silver_lining fix examples/demo.csv -o repaired.csv` | 1 s | `24 damaged cells: 23 repaired, 1 flagged`. Compare `repaired.csv` with `examples/demo.clean.csv`. Only `1-Mar` differs: it could be MARCH1 or MARC1, so it is left alone |
+| Every test | `python3 -m unittest discover -s tests -v` | 25 s | `OK` for 208 tests. No network needed |
+| Precision on real data | `python3 tools/measure_real_data.py` | 5 to 10 min | The table below. It downloads about 200 MB the first time. Add `--limit 10` for a 1-minute sample |
+
+`python3 tools/sabotage.py` (about 3 minutes) breaks each of 74 rules one at a
+time, and checks that a test fails every time.
+
+Where to find each claim:
+
+| Claim | Evidence |
+|---|---|
+| A cell is repaired only when one original value explains it | [How it decides](#how-it-decides); `silver_lining/findings.py` refuses a repair with more than one candidate |
+| No checked repair on real data is wrong | `tools/measure_real_data.py`, and `tests/test_published.py` on extracts of three published files |
+| Clean data is left alone | `tests/test_false_positives.py`, and 300 random tables in `tests/test_roundtrip.py` |
+| Every other byte of the file stays the same | `tests/test_repair.py` and `tests/test_roundtrip.py` |
+| Bad input never crashes it | `tests/test_hostile.py`, which runs 2,000 corrupted files |
+| What it can't do | [Damage it can't settle](#damage-it-cant-settle) |
+
+## Precision on real data
+
+`python3 tools/measure_real_data.py` uses 87 supplementary workbooks from PLOS
+journals (CC BY 4.0). A published study had found gene names turned into dates
+by Excel in each of them. Between them they hold 248 sheets with data.
 
 | Result | Count |
 |---|---|
 | Cells repaired | 1,352 |
-| Repairs that could be checked against independent evidence | 302 |
+| Repairs checked against independent evidence | 300 |
 | Checked repairs that were wrong | **0** |
-| Unchecked repairs that create a symbol already in the column | 0 |
+| Repairs with no evidence in the row to check against | 1,052 |
 | Cells flagged and left unchanged | 273 |
-| Flags whose true gene could be checked | 42 |
-| Checked flags that listed the true gene | 42 |
+| Checked flags that listed the true gene | 42 of 42 |
 | Findings of any other kind (ZIP codes, numbers, text) | 0 |
-| Damaged cells missed in gene columns | 0 found |
 
-- **Checking a repair.** A repair was checked against the gene's ID in the same
-  row (Ensembl, UniProt, RefSeq or Entrez), mapped through the HGNC and MGI gene
-  tables. A gene description such as "septin 6" counted too. No checked repair
-  was wrong. If the true error rate were 1% or more, finding no errors in 302
-  checked repairs would happen less than 5% of the time.
-- **Unchecked repairs.** The other repairs are in plain gene lists with no ID
-  to check against. Most are `2-Sep`-style cells that only one gene can explain.
-- **Missed cells.** Every number in the gene columns that looked like a date
-  serial but was not reported turned out to be an Entrez gene ID. Leaving those
-  alone is correct.
+- **Checking a repair.** A repair is checked against evidence in the same row:
+  the gene's ID (Ensembl, UniProt, RefSeq or Entrez), looked up in the HGNC and
+  MGI gene tables, or a gene description such as "septin 6". No checked repair
+  was wrong. With no errors in 300 checks, the error rate is under 1% with 95%
+  confidence.
+- **Unchecked repairs.** The other repairs are in plain gene lists. Most are
+  `2-Sep`-style cells that only one gene can explain. None of them creates a
+  symbol that is already in its column.
+- **Cells not reported.** 58 cells in gene columns that look like dates were
+  not reported. All of them are Entrez gene IDs such as `30009`, and leaving
+  them alone is correct.
 - **Clean files.** The tool also scanned the HGNC and MGI tables themselves,
-  over 300,000 clean rows. It reported nothing.
+  over 300,000 rows that Excel never touched. It reported nothing.
 - **What this doesn't cover.** These files hold gene damage only. The other
   kinds of damage have been tested only against our own model of Excel.
 
 The workbooks are listed in `fixtures/published/workbooks.txt`. Extracts of three
 of them are part of the tests (see [FIXTURES.md](FIXTURES.md)).
 
-**Discipline:** Precision (Code Olympics Winter Championship 2026).
 
 ## Run it
 
@@ -154,7 +180,7 @@ This takes about 30 seconds. Beyond examples of each kind of damage, the suite:
 The random tables are damaged by our own model of Excel, so they show that the
 tool is consistent, not that the model is right. Only real Excel files can show that.
 
-`python3 tools/sabotage.py` tests the tests: it breaks 75 rules one at a time and
+`python3 tools/sabotage.py` tests the tests: it breaks 74 rules one at a time and
 checks that some test fails each time.
 
 ## Speed
@@ -237,7 +263,7 @@ less likely to reach your data:
 
 - A cell is repaired only if the repair can be proven, as described under
   "How it decides". Anything less certain is flagged and left unchanged.
-- `tools/sabotage.py` breaks each of 75 rules on purpose and checks that some
+- `tools/sabotage.py` breaks each of 74 rules on purpose and checks that some
   test fails. This found tests that passed without checking anything, and rules
   that never changed a result. Those tests were fixed and those rules removed.
 - Other mistakes were caught along the way. CI failed because Python 3.9 was not
