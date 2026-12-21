@@ -10,6 +10,8 @@ Repaired  TP53, SEPT2, ...   zip: 10001, 02134, ...
 Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
 ```
 
+**Demo video:** https://youtu.be/HTGt3ws2wvc
+
 **Discipline:** Precision (Code Olympics Winter Championship 2026).
 Python 3.9 or newer, standard library only. Nothing to install.
 
