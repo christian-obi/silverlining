@@ -68,6 +68,25 @@ class FixTests(TempFolderTestCase):
         self.assertEqual([(f["row"], f["column"], f["repaired"]) for f in report["findings"]],
                          [(8, "symbol", "SEPT2"), (8, "zip", "02134"), (9, "symbol", None)])
 
+    def test_genes_in_the_header_row(self):
+        """Expression tables often have one gene per column."""
+        header = "sample,TP53,BRCA1,EGFR,MYC,KRAS,PTEN,AKT1,2-Sep,1-Mar,TNF\r\n"
+        content = header + "s1" + ",1" * 10 + "\r\n"
+        source, out = self.write(content), self.path("out.csv")
+        result = run_cli("fix", source, "-o", out)
+        self.assertIn("1 repaired, 1 flagged", result.stdout)
+        self.assertEqual(self.read(out).decode(), content.replace("2-Sep", "SEPT2"))
+
+    def test_spaces_around_values_are_kept(self):
+        content = ("symbol,zip\n" + "".join(f"{g}, 1000{i}\n" for i, g in enumerate(
+            ["TP53", "EGFR", "MYC", "KRAS", "PTEN", "AKT1", "TNF", "IL6"])) + " 2-Sep , 07030\n"
+            + "ATM,\t2134\n")
+        source, out = self.write(content), self.path("out.csv")
+        result = run_cli("fix", source, "-o", out)
+        self.assertIn("2 repaired", result.stdout)
+        self.assertEqual(self.read(out).decode(),
+                         content.replace(" 2-Sep ", " SEPT2 ").replace("\t2134", "\t02134"))
+
     def test_lost_digits_are_flagged_and_never_changed(self):
         """A clean copy of the IDs is available here, but not to the tool."""
         ids = rows_of(os.path.join(ROOT, "fixtures", "real", "imei.clean.csv"))

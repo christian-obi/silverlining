@@ -12,7 +12,8 @@ import math
 from silver_lining import excel
 from silver_lining.detectors.headers import subject
 from silver_lining.findings import WEAK, Verdict
-from silver_lining.profiler import MAX_VALUE_CHARS, ColumnProfile, Shape, shape_of
+from silver_lining.profiler import MAX_VALUE_CHARS, ColumnProfile
+from silver_lining.shapes import Shape, shape_of
 
 TRUNCATED = "truncated_15"
 SCIENTIFIC = "sci_notation"

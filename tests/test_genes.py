@@ -26,14 +26,23 @@ class RepairTests(unittest.TestCase):
 
     def test_one_possible_gene(self):
         self.check({
-            "2-Sep": ("SEPT2", 0.99), "02-Sep": ("SEPT2", 0.99), "2-SEP": ("SEPT2", 0.99),
+            "2-Sep": ("SEPT2", 0.99), "02-Sep": ("SEPT2", 0.99),
             "11-Mar": ("MARCH11", 0.99), "3-Mar": ("MARCH3", 0.99), "1-Dec": ("DEC1", 0.99),
+            # How some versions of Excel show SEPT2: as September 2002.
+            "Sep-02": ("SEPT2", 0.95), "Sep-09": ("SEPT9", 0.95), "Mar-11": ("MARCH11", 0.95),
+            # Other languages' versions of Excel, or later edits.
+            "2-SEP": ("SEPT2", 0.90), "2. Sep": ("SEPT2", 0.90), "2-sept.": ("SEPT2", 0.90),
+            "03.Mrz": ("MARCH3", 0.90), "1-déc": ("DEC1", 0.90), "2 set": ("SEPT2", 0.90),
             # Dates with a year: the year is when the file was opened, so ignore it.
             "2-Sep-26": ("SEPT2", 0.90), "2026-09-02": ("SEPT2", 0.90),
             "2026-09-02 00:00:00": ("SEPT2", 0.90),
             "9/2/2026": ("SEPT2", 0.90), "2/9/2026": ("SEPT2", 0.90),
             # Forms Excel would not normally write: below the default threshold.
-            "Sep-2": ("SEPT2", 0.70), "46267": ("SEPT2", 0.70),
+            "02.09.2026": ("SEPT2", 0.90), "2026/09/02": ("SEPT2", 0.90),
+            # September 2002 written in full: SEPT1 read as a day, or SEPT2 as a year.
+            "2002-09-01": (None, 0.50),
+            # A form Excel would not write: below the default threshold.
+            "Sep-2": ("SEPT2", 0.70),
         })
 
     def test_several_possible_genes_are_never_repaired(self):
@@ -56,16 +65,48 @@ class RepairTests(unittest.TestCase):
                 self.assertIn(hint, verdict.reason)
 
     def test_ordinary_values_are_left_alone(self):
-        for value in ("TP53", "SEPT2", "SEPTIN2", "unknown", "7157", "90210", "12.5",
-                      "2026-09-02 14:30"):
+        for value in ("TP53", "SEPT2", "Sept2", "SEPTIN2", "unknown", "7157", "90210",
+                      "12.5", "2026-09-02 14:30", "2-Sepp", "Sept", "2-", "13/13/2026"):
             with self.subTest(value=value):
                 self.assertIsNone(judge(value))
 
     def test_serials_only_count_for_recent_years(self):
-        for year, found in ((1999, False), (2000, True), (2040, True), (2041, False)):
+        # Each serial is also read in the 1904 system, four years and a day later.
+        for year, found in ((1990, False), (2000, True), (2036, True), (2045, False)):
             with self.subTest(year=year):
                 serial = str(excel.as_serial(datetime.date(year, 9, 2)))
                 self.assertEqual(judge(serial) is not None, found)
+
+    def test_a_single_serial_is_ambiguous(self):
+        # 46267 is 2026-09-02 in the usual date system and 2030-09-03 in the 1904 one.
+        verdict = judge("46267")
+        self.assertEqual((verdict.repaired, verdict.candidates), (None, ("SEPT2", "SEPT3")))
+
+    def test_serials_that_agree_settle_each_other(self):
+        """Excel converts every gene in a file the same way, in the same year."""
+        def serial(year, month, day, system=1900):
+            return str(excel.as_serial(datetime.date(year, month, day), system))
+
+        # These two fit genes in both date systems (SEPT8 or SEPT9, and so on),
+        # as in a real published file, so they settle nothing on their own.
+        others = HUMAN + [serial(2013, 3, 7), serial(2013, 9, 8)]
+        self.assertIsNone(judge(serial(2013, 9, 2), others).repaired)
+        # 11 March fits only the usual system: in the 1904 one it is 12 March.
+        others += [serial(2013, 3, 11)]
+        verdict = judge(serial(2013, 9, 2), others)
+        self.assertEqual((verdict.repaired, verdict.confidence), ("SEPT2", 0.90))
+        # Days from different years do not agree, so nothing is settled.
+        others = HUMAN + [serial(2013, 3, 11), serial(2016, 9, 8)]
+        self.assertIsNone(judge(serial(2013, 9, 2), others).repaired)
+        # In a 1904 workbook that showed months and years: all on the 1st.
+        others = HUMAN + [serial(2007, 3, 1, 1904), serial(2011, 3, 1, 1904)]
+        verdict = judge(serial(2002, 9, 1, 1904), others)
+        self.assertEqual((verdict.repaired, verdict.confidence), ("SEPT2", 0.90))
+
+    def test_lists_of_genes_show_what_the_column_is(self):
+        lists = [";".join(HUMAN[i:i + 3]) for i in range(8)] + ["TP53 /// MDM2", "ATM|ATR"]
+        self.assertEqual(judge("1-Dec", lists).repaired, "DEC1")
+        self.assertIsNone(judge("1-Dec", ["Paris; London", "red, green"] * 5))
 
     def test_modern_symbols(self):
         self.check({"2-Sep": ("SEPTIN2", 0.99), "13-Sep": ("SEPTIN7P2", 0.99),

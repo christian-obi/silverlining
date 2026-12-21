@@ -4,7 +4,8 @@ import datetime
 import unittest
 
 from silver_lining import profiler
-from silver_lining.profiler import ColumnProfile, Shape, TableProfile, shape_of
+from silver_lining.profiler import ColumnProfile, TableProfile
+from silver_lining.shapes import Shape, shape_of
 from silver_lining.reader import open_table
 from tests.helpers import TempFolderTestCase
 

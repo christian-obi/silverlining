@@ -9,9 +9,10 @@ import sys
 import traceback
 
 from silver_lining import __version__, excel
-from silver_lining.detectors import all_detectors
+from silver_lining.detectors import all_detectors, header_detectors
 from silver_lining.errors import OutputError, SilverLiningError, UsageError
-from silver_lining.profiler import TableProfile, shape_of
+from silver_lining.profiler import TableProfile
+from silver_lining.shapes import shape_of
 from silver_lining.reader import Record, Table, open_table, unquote
 from silver_lining.repair import write_copy
 from silver_lining.scanner import Scanner
@@ -136,7 +137,7 @@ def _open(args: argparse.Namespace) -> Table:
 
 def _make_scanner(table: Table, args: argparse.Namespace) -> Scanner:
     return Scanner(table, TableProfile(table), all_detectors(args.modern_symbols),
-                   args.min_confidence)
+                   args.min_confidence, header_detectors(args.modern_symbols))
 
 
 def _finish(scanner: Scanner, args: argparse.Namespace) -> int:

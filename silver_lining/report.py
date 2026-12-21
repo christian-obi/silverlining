@@ -16,6 +16,8 @@ MAX_FINDINGS = 10_000  # findings listed in the JSON; the counts are always comp
 MAX_COLUMNS_SHOWN = 20  # undamaged columns listed in the printed summary
 MAX_NAME_CHARS = 30
 
+TYPE_LABELS = {"gene_symbol": "gene symbols"}
+
 KIND_LABELS = {
     "gene_date": "genes turned into dates",
     "leading_zero": "codes missing leading zeros",
@@ -37,6 +39,7 @@ class Report:
         self.kinds: Counter[str] = Counter()
         self.repairable: Counter[tuple[int, str]] = Counter()  # by (column, kind)
         self.flagged: Counter[tuple[int, str]] = Counter()
+        self.column_types: dict[int, str | None] = {}  # set by the detectors that accepted it
 
     def add(self, column: int, finding: Finding, repairable: bool) -> None:
         kind = finding.verdict.kind
@@ -51,11 +54,11 @@ class Report:
 
     def as_dict(self) -> dict:
         columns = []
-        for column in self.profile.columns:
+        for index, column in enumerate(self.profile.columns):
             kind = column.describe()
             columns.append({
                 "name": column.name,
-                "type": kind.name,
+                "type": self.column_types.get(index) or kind.name,
                 "type_share": round(kind.share, 4),
                 "non_empty": column.values,
                 "evidence": kind.evidence,
@@ -117,7 +120,9 @@ class Report:
                     continue
             kind = column.describe()
             share = f" ({kind.share:.0%})" if kind.share else ""
-            shown.append((printable(column.name), kind.name.replace("_", " ") + share,
+            label = self.column_types.get(index)
+            label = TYPE_LABELS.get(label, label) if label else kind.name.replace("_", " ") + share
+            shown.append((printable(column.name), label,
                           "; ".join(damage.get(index, []))))
         widths = [max((len(row[i]) for row in shown), default=0) for i in (0, 1)]
         lines = [f"  {name:<{widths[0]}}  {kind:<{widths[1]}}  {found}".rstrip()

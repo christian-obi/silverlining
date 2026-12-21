@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import codecs
 import io
+import itertools
 import os
 import re
 from collections import Counter
 from typing import Iterator, NamedTuple, TextIO
 
 from silver_lining.errors import InputError
+from silver_lining.shapes import shape_of
 
 # A record longer than this is an error. It stops an unclosed quote, or a file
 # without line breaks, from filling the memory.
@@ -26,6 +28,7 @@ MAX_RECORD_CHARS = 64 * 1024 * 1024
 
 DELIMITERS = (",", ";", "\t", "|")  # in order of preference when tied
 SAMPLE_CHARS = 64 * 1024  # how much text is used to detect the delimiter
+HEADER_SAMPLE_ROWS = 20  # rows compared with the first one to find a header
 CHUNK_BYTES = 1024 * 1024
 BINARY_CHECK_BYTES = 8 * 1024
 MAX_CONTROL_SHARE = 0.02  # more control characters than this means binary
@@ -224,10 +227,12 @@ def open_table(path: str, delimiter: str | None = None, header: bool | None = No
         with _open_text(path, encoding) as file:
             delimiter = detect_delimiter(next(_checked(iter([file.read(SAMPLE_CHARS)]))))
     with _open_text(path, encoding) as file:
-        first = next((fields for _, fields, _ in _checked(split_records(file, delimiter))
-                      if fields != [""]), [""])
+        records = (fields for _, fields, _ in _checked(split_records(file, delimiter))
+                   if fields != [""])
+        start = list(itertools.islice(records, HEADER_SAMPLE_ROWS + 1)) or [[""]]
+    first = start[0]
     if header is None:
-        header = looks_like_header(first)
+        header = looks_like_header(first, start[1:])
     return Table(path, encoding, delimiter, header, first)
 
 
@@ -346,9 +351,33 @@ def detect_delimiter(sample: str) -> str:
     return best
 
 
-def looks_like_header(fields: list[str]) -> bool:
-    """A first row holding any number or date is taken as data."""
-    return not any(_LOOKS_LIKE_DATA.fullmatch(unquote(raw).strip()) for raw in fields)
+def looks_like_header(first: list[str], rows: list[list[str]]) -> bool:
+    """Decide whether the first row names the columns.
+
+    A column whose first value differs in kind from the values below it, like
+    "zip" above 02134, suggests a header; one that matches, like 02134 above
+    10001, suggests data. This also finds a header with a damaged gene name in
+    it. With no such evidence, a first row holding any number or date is data.
+    """
+    header_votes = data_votes = 0
+    for index, raw in enumerate(first):
+        below = [_kind(row[index]) for row in rows if index < len(row) and row[index].strip()]
+        if not below:
+            continue
+        usual = Counter(below).most_common(1)[0][0]
+        top = _kind(raw)
+        if top == usual:
+            data_votes += top != "text"  # two texts say nothing
+        elif usual != "text":  # a date above text says little either
+            header_votes += 1
+    if header_votes or data_votes:
+        return header_votes > data_votes
+    return not any(_LOOKS_LIKE_DATA.fullmatch(unquote(raw).strip()) for raw in first)
+
+
+def _kind(raw: str) -> str:
+    value = unquote(raw).strip(" \t")
+    return shape_of(value[:64]).kind if value else "empty"
 
 
 def _column_names(fields: list[str]) -> list[str]:

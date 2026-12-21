@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from silver_lining import excel
 from silver_lining.findings import AMBIGUOUS, STRONG, Verdict, explain
-from silver_lining.profiler import ColumnProfile, shape_of
+from silver_lining.profiler import ColumnProfile
+from silver_lining.shapes import shape_of
 
 KIND = "sci_code"
 MIN_CODE_SHARE = 0.60

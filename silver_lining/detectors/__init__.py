@@ -18,6 +18,11 @@ Judge = Callable[[str], Optional[Verdict]]
 Detector = Callable[[ColumnProfile], Optional[Judge]]
 
 
+def header_detectors(modern_symbols: bool = False) -> tuple[Detector, ...]:
+    """Detectors that also look at the header row, which can hold gene symbols."""
+    return (partial(genes.detect, modern=modern_symbols),)
+
+
 def all_detectors(modern_symbols: bool = False) -> tuple[Detector, ...]:
     """Every detector, by priority: the first to recognise a cell wins."""
     return (partial(genes.detect, modern=modern_symbols), zeros.detect,

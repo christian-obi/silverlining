@@ -33,13 +33,29 @@ _CODE = re.compile(r"([0-9]+)[Ee]([0-9]{1,4})")
 _INTEGER = re.compile(r"[0-9]+")
 
 
-def as_date(text: str) -> str | None:
-    """SEPT2 -> 2-Sep. None if Excel would not read the text as a day."""
+def month_and_number(text: str) -> tuple[int, int] | None:
+    """SEPT2 -> (9, 2): the month Excel sees in the text, and the number after it."""
     match = _MONTH_DAY.fullmatch(text)
     month = _MONTH_NUMBERS.get(match[1].lower()) if match else None
-    if month is None or not 1 <= int(match[2]) <= _DAYS_IN_MONTH[month - 1]:
+    return (month, int(match[2])) if month else None
+
+
+def as_date(text: str) -> str | None:
+    """SEPT2 -> 2-Sep. None if Excel would not read the text as a day."""
+    parts = month_and_number(text)
+    if parts is None or not 1 <= parts[1] <= _DAYS_IN_MONTH[parts[0] - 1]:
         return None
-    return f"{int(match[2])}-{MONTHS[month - 1]}"
+    return f"{parts[1]}-{MONTHS[parts[0] - 1]}"
+
+
+def as_month_year(text: str) -> str | None:
+    """SEPT2 -> Sep-02: some versions of Excel read the number as a year.
+
+    Seen in a published workbook: SEPT2 stored as September 2002 and shown as
+    Sep-02. Which versions do this is not known, so both readings are kept.
+    """
+    parts = month_and_number(text)
+    return f"{MONTHS[parts[0] - 1]}-{parts[1]:02d}" if parts else None
 
 
 def as_integer(text: str) -> str | None:

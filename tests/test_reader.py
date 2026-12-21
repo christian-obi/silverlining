@@ -170,6 +170,13 @@ class DialectTests(TempFolderTestCase):
             "2024-03-01,x\na,b\n": False,
             "col-1,col-2\n1,2\n": True,
             "2e,q1 2024\n1,2\n": True,
+            # A header with a gene name that Excel turned into a date
+            "sample,TP53,2-Sep\ns1,1,2\ns2,3,4\n": True,
+            # Numbers as column names above text: not enough to tell; use --header
+            "name,2019,2020\nx,a,b\n": False,
+            # Text above text tells nothing, so the old rule decides
+            "Boston,Paris\nLagos,Lima\n": True,
+            "Boston,2-Sep\nParis,3-Sep\nLima,4-Sep\n": False,
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
