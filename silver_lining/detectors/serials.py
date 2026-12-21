@@ -89,8 +89,6 @@ def detect(column: ColumnProfile):
         # Read it first as all of Excel's digits, then as rounded to those shown.
         # Digits past the 15th are noise, as in 45352.520833333336.
         exact = Fraction(1, 2 * 10 ** max(0, SIGNIFICANT_DIGITS - len(match[1])))
-        if len(match[1]) + len(match[2]) > SIGNIFICANT_DIGITS:
-            exact *= 2
         for error in (exact, Fraction(1, 2 * 10 ** len(match[2]))):
             found: list[str] = []
             for system in [1900] * use_1900 + [1904] * use_1904:

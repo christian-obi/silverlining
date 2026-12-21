@@ -82,6 +82,11 @@ class RepairTests(unittest.TestCase):
         verdict = judge("46267")
         self.assertEqual((verdict.repaired, verdict.candidates), (None, ("SEPT2", "SEPT3")))
 
+    def test_one_serial_does_not_settle_itself(self):
+        # 36861 is 2000-12-01, so DEC1, and in the 1904 system DEC2, which is no gene.
+        verdict = judge("36861")
+        self.assertEqual((verdict.candidates, verdict.confidence), (("DEC1",), 0.70))
+
     def test_serials_that_agree_settle_each_other(self):
         """Excel converts every gene in a file the same way, in the same year."""
         def serial(year, month, day, system=1900):

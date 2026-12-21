@@ -11,6 +11,7 @@ text, and text read as Mac Roman (café -> caf√©) by older Macs.
 
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 from silver_lining import excel
@@ -31,6 +32,7 @@ _AFTER_A_TILDE = set("‘’“”…–—™")
 _MAC_SURE = ("√", "¬", "‚Ä", "‚Ç")
 
 SURE, POSSIBLE, UNLIKELY = 2, 1, 0
+_NON_ASCII = re.compile(r"[^\x00-\x7f]+")
 
 
 class Undone(NamedTuple):
@@ -53,11 +55,16 @@ def detect(column: ColumnProfile):
         if value.isascii():
             return None
         # ‚Ç¨5 is partly Windows-1252 but wholly Mac Roman: prefer a whole reading.
-        found = [_judge(value, encoding, encoding in examples) for encoding in (WINDOWS, MAC)]
-        found = [result for result in found if result]
+        found = []
+        for encoding in (WINDOWS, MAC):
+            result = _judge(value, encoding, encoding in examples)
+            if result and result[0] and result[1].confidence == STRONG:
+                return result[1]  # nothing beats a whole, sure reading
+            if result:
+                found.append(result)
         if not found:
             return None
-        return max(found, key=lambda result: (result[0], result[1].confidence))[1]
+        return max(found, key=lambda result: result[1].confidence)[1]
 
     return judge
 
@@ -70,8 +77,6 @@ def _judge(value: str, encoding: str, examples: bool) -> tuple[bool, Verdict] | 
     text = undone.text
     read_as = f"UTF-8 text read as {encoding}"
     if not undone.whole:
-        if not (undone.sure or examples):
-            return None
         confidence = STRONG if examples else WEAK
         return False, Verdict(KIND, (text,), text, confidence,
                               f"some of this is {read_as}; each garbled part is undone "
@@ -109,19 +114,16 @@ def _undo(text: str, encoding: str, examples: bool = False) -> Undone | None:
         return None
     runs = []  # (start, end, decoded, how likely it is garbled)
     leftover = False
-    position = 0
-    while position < len(text):
-        character = text[position]
-        if character.isascii():
-            position += 1
-            continue
-        run = _run_at(text, position, encoding)
-        if run is None:
-            leftover = True
-            position += 1
-            continue
-        runs.append(run)
-        position = run[1]
+    for found in _NON_ASCII.finditer(text):  # a garbled letter never includes ASCII
+        position, end = found.span()
+        while position < end:
+            run = _run_at(text, position, encoding)
+            if run is None or run[1] > end:
+                leftover = True
+                position += 1
+            else:
+                runs.append(run)
+                position = run[1]
     if encoding == MAC and not examples:
         # “Élan” is valid UTF-8 read as Mac Roman too, so only √ ¬ ‚Ä ‚Ç count.
         runs = [run[:3] + (UNLIKELY,) if run[3] == POSSIBLE else run for run in runs]

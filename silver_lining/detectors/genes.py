@@ -195,9 +195,7 @@ def _serial_readings(serial: int) -> list[Reading]:
     """A serial number in both date systems, as a day and, on the 1st, as a year."""
     readings = []
     for system, epoch in _EPOCHS.items():
-        date = epoch + datetime.timedelta(serial)
-        if excel.as_serial(date, system) != serial:
-            continue
+        date = epoch + datetime.timedelta(serial)  # right for every year read here
         if FIRST_YEAR <= date.year <= LAST_YEAR:
             readings.append(Reading(date.month, date.day, "day", (system, "day", date.year)))
         # Read as a year, the number of a gene is from 1 to 14: 2001 to 2014.

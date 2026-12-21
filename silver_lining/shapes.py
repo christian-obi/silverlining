@@ -24,6 +24,7 @@ _DATE_STYLES = {
     "day-name-year": re.compile(rf"{_DAY} {_MONTH_NAME} [0-9]{{4}}{_TIME}"),
     "name-day-year": re.compile(rf"{_MONTH_NAME} {_DAY}, [0-9]{{4}}{_TIME}"),
 }
+_DIGIT = re.compile("[0-9]")
 _SCIENTIFIC = re.compile(r"-?[0-9](?:\.([0-9]+))?[Ee]\+([0-9]{2,3})")
 _CODE = re.compile(r"([0-9]+)([A-Za-z])([0-9]+)")
 _NUMBER = re.compile(r"[-+]?(?:[0-9][0-9,]*\.?[0-9]*|\.[0-9]+)(?:[Ee]-?[0-9]+)?")
@@ -51,7 +52,7 @@ def shape_of(value: str) -> Shape:
         zero_tail = len(value) > 15 and not value[15:].strip("0")
         return Shape("integer", len(value), 0, value[0] == "0" and len(value) > 1,
                      zero_tail, zero_tail and value[12:15] == "000")
-    if not any(character in "0123456789" for character in value):
+    if not _DIGIT.search(value):
         return TEXT
     match = _SCIENTIFIC.fullmatch(value)
     if match:

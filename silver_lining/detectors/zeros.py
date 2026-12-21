@@ -48,8 +48,6 @@ def detect(column: ColumnProfile):
 
     witnesses = with_zero.get(width, 0)
     header, allowed = _header_evidence(column.name)
-    if width < MIN_WIDTH and width not in allowed:
-        return None
     header_fits = header and width in allowed
     if not header_fits:
         allowed = {width: 0}

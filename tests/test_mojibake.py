@@ -73,12 +73,21 @@ class MojibakeTests(unittest.TestCase):
 
     def test_parts_that_could_be_real_are_left_in_partly_garbled_cells(self):
         self.assertIsNone(judge("日本 KÃ–LN"))
+        self.assertEqual(judge("日本 KÃ–LN cafÃ©").repaired, "日本 KÃ–LN café")
         self.assertEqual(judge("日本 KÃ–LN", ["naÃ¯ve"]).repaired, "日本 KÖLN")
         self.assertEqual(judge("日本 JOSÉ’S cafÃ©", ["naÃ¯ve"]).repaired, "日本 JOSÉ’S café")
 
 
 class MacRomanTests(unittest.TestCase):
     """UTF-8 read as Mac Roman: café -> caf√©."""
+
+    def test_other_letters_need_examples_in_the_column(self):
+        self.assertIsNone(judge("Œ±-synuclein"))
+        verdict = judge("Œ±-synuclein", ["caf√©"])
+        self.assertEqual((verdict.repaired, verdict.confidence), ("α-synuclein", 0.95))
+
+    def test_a_whole_reading_beats_a_partial_one(self):
+        self.assertEqual(judge("‚Ç¨5", ["cafÃ©"]).repaired, "€5")
 
     def test_examples(self):
         cases = {"caf√©": "café", "don‚Äôt": "don’t", "‚Ç¨5": "€5", "¬∞C": "°C",
