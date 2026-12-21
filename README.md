@@ -11,8 +11,15 @@ Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
 ```
 
 **Status: in progress.** All seven kinds of damage below are covered.
-The rules have been tested against our own model of Excel, not yet against files
-saved by a real Excel.
+
+**On real published data.** Eight supplementary workbooks from PLOS articles
+had gene names that Excel had turned into dates. silver-lining reported 66 of
+those cells. It repaired 41, and every one of those repairs was right. It
+flagged the other 25 for a person to check, because each could be more than one
+gene or the evidence was too weak. No other cell was changed or flagged.
+Extracts of three of the files are part of the tests
+(see [FIXTURES.md](FIXTURES.md)). The other kinds of damage have only been
+tested against our own model of Excel, not against files saved by a real Excel.
 
 **Discipline:** Precision (Code Olympics Winter Championship 2026).
 
@@ -42,11 +49,11 @@ byte outside a repaired cell stays the same. Your input file is never changed.
 
 | Damage | Evidence needed for a repair |
 |---|---|
-| `SEPT2` → `2-Sep` | At least 60% of the column's other distinct values are official gene symbols, and at least 5 are |
-| `02134` → `2134` | Some codes in the column still start with 0, or the header says ZIP or FIPS |
-| `café` → `cafÃ©` | The garbled text decodes exactly, and could not be ordinary text |
-| `2E5` → `2.00E+05` | At least 60% of the column is codes like `2A5`, and only one code in the forms used there fits |
-| `2024-03-01` → `45352` | At least 60% of the column is dates, their format is clear, and the result falls within a year of them |
+| `SEPT2` → `2-Sep`, `Sep-02` or `41519` | At least 60% of the column's other distinct values are official gene symbols, and at least 5 are. Lists such as `TP53;MDM2` count. A serial is repaired only if other serials in the column show which date system and year Excel used |
+| `02134` → `2134` | Some codes in the column still start with 0, or the header says ZIP or FIPS. ZIP+4 codes saved without the hyphen and 2-digit state FIPS codes are covered too |
+| `café` → `cafÃ©` or `caf√©` | The garbled text decodes exactly, and could not be ordinary text. Windows-1252 and Mac Roman misreadings are both recognised. In a cell mixing garbled and correct text, only the garbled parts are undone, and only if other cells in the column are certainly garbled |
+| `2E5` → `2.00E+05` | At least 60% of the column is codes like `2A5` or `2a5`, and only one code in the forms used there fits |
+| `2024-03-01` → `45352` | At least 60% of the column is dates, their format is clear, and the result falls within a year of them. 22 date formats are known (`3/1/24`, `01.03.2024`, `1 Mar 2024`, `March 1, 2024` and so on), each with or without a time |
 | `359876543210123` → `3.59877E+14` | Never repaired: the digits are gone. Flagged if the header says ID, account, IMEI or similar, or other cells hold long whole numbers |
 | `…123456` → `…123000` (over 15 digits) | Never repaired. Flagged if far more numbers end in zeros than chance allows |
 
@@ -77,7 +84,10 @@ need 0.90 by default.
 - One or two cut-off IDs among many intact ones can be put down to chance.
 - `KÃ–LN` may be a garbled `KÖLN`, but `MANHÃ–TARDE` is real Portuguese. Such text
   is only flagged, unless another cell in the column is certainly garbled.
-- A cell mixing garbled and correct accents is flagged, not repaired.
+- A cell mixing garbled and correct accents is repaired only where the column has
+  other, certainly garbled, cells. Otherwise it is flagged.
+- Mac Roman text is recognised only by `√`, `¬`, `‚Ä` and `‚Ç`. Other garbled
+  letters need a certain example elsewhere in the column.
 - Text that shows garbled characters on purpose would be "repaired".
 - `2.00E+05` in a column of codes like `12A5` may be `20E4` or `02E5`, so it is
   flagged. Codes with more than 3 digits before the E have usually been rounded.
@@ -91,11 +101,12 @@ need 0.90 by default.
 - Excel has two date systems, four years apart. If a serial fits the column in
   both, it is flagged. Dates in the older 1904 system are only flagged.
 - Serials under 10000 (before May 1927) are only flagged, and numbers from 1500 to
-  2100 are taken as years. Serials with a time of day (`45352.5`) are ignored.
+  2100 are taken as years. Serials with a time of day (`45352.5`) are only flagged,
+  with the time they most likely stood for, because Excel may have rounded it.
 - Dates that Excel only rewrote in another style are not detected, nor are lost
   zeros at the end of a number (`1.10` → `1.1`).
-- Only UTF-8 misread as Windows-1252 is recognised, not other mix-ups.
-- The header row is not checked for damage.
+- Only UTF-8 misread as Windows-1252 or Mac Roman is recognised, not other mix-ups.
+- In the header row, only gene names are checked.
 
 ## Run the tests
 
@@ -103,25 +114,26 @@ need 0.90 by default.
 python3 -m unittest discover -s tests -v
 ```
 
-This takes about 20 seconds. Beyond examples of each kind of damage, the suite:
+This takes about 30 seconds. Beyond examples of each kind of damage, the suite:
 
 - damages and fixes 300 random tables, and checks that no clean cell changes, no
   damage is missed outside the limits listed here, and every other byte is intact;
 - runs the tool on 2,000 corrupted files, which must never crash it;
 - scans clean columns that look damaged, which must give no findings;
+- checks every finding in extracts of three published tables that Excel damaged;
 - fixes a 200,000-row file. Set `SILVER_FULL_PERF=1` for a million rows, or
   `SILVER_SKIP_SLOW=1` to skip it.
 
 The random tables are damaged by our own model of Excel, so they show that the
 tool is consistent, not that the model is right. Only real Excel files can show that.
 
-`python3 tools/sabotage.py` tests the tests: it breaks 56 rules one at a time and
+`python3 tools/sabotage.py` tests the tests: it breaks 75 rules one at a time and
 checks that some test fails each time.
 
 ## Speed
 
 Fixing 1,000,000 rows by 6 columns, with damage in every row, took 31 seconds on
-Python 3.9 and 21 on Python 3.14 (Apple M1). It used under 60 MB of memory, which
+Python 3.9 and 21 on Python 3.14 (Apple M1). It used about 56 MB of memory, which
 does not grow with the number of rows.
 
 ## Exit codes
@@ -142,6 +154,7 @@ Covered, each with a test:
 - UTF-8, UTF-8 with a BOM, UTF-16 with a BOM, and Windows-1252. The whole file is
   checked, not just its start. A few broken bytes are carried through unchanged.
 - Comma, semicolon, tab and pipe delimiters, or any other with `--delimiter`.
+  Excel's `sep=;` first line sets the delimiter and is kept as it is.
 - Quoted line breaks, mixed line endings, uneven rows, blank lines, repeated or
   blank column names, a 10 MB cell, and 2,000 columns.
 - Empty, binary, unreadable or missing files and unclosed quotes give one clear
@@ -153,7 +166,6 @@ Not handled:
   the header. Use `--no-header`. A header made of numbers, such as `name,2019`,
   is taken as data. Use `--header`.
 - Text in an encoding other than those above is read as Windows-1252.
-- Excel's `sep=;` first line is read as an ordinary row.
 - A stray opening quote that a later quote happens to close can't be detected.
 - Input from a pipe, because the file is read more than once.
 - Any single record over 64 million characters.

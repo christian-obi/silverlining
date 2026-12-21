@@ -92,3 +92,20 @@ Small, made-up files. Gene symbols come from [HGNC](https://www.genenames.org/)
 | `accents` | Accented, quoted, Cyrillic, Japanese and emoji text, plus `SÃO PAULO` as a control |
 | `parts` | Part codes in three shapes, some containing `E`, and version numbers |
 | `dates` | The same dates in four styles, including 1900 and leap-day edge cases |
+
+## Published files Excel really damaged
+
+`fixtures/published/` holds small extracts of supplementary tables from three
+PLOS articles. Gene names in them were turned into dates by Excel before
+publication. `tests/test_published.py` checks every finding in them.
+
+| File | Source (CC BY 4.0) | What Excel did |
+|---|---|---|
+| `pgen.1006739.s010.csv` | S10 file of [doi:10.1371/journal.pgen.1006739](https://doi.org/10.1371/journal.pgen.1006739), sheet 2: the columns Majority protein IDs and Gene names | SEPT2 and SEPT9 became September 2002 and 2009, shown as `Sep-02` and `Sep-09`, in a workbook using the 1904 date system |
+| `pone.0194938.s002.csv` | S2 file of [doi:10.1371/journal.pone.0194938](https://doi.org/10.1371/journal.pone.0194938), sheet 3: the columns Probe and UCSC_RefGene_Name | MARCH genes became `1-Mar` to `11-Mar`, inside `;` lists |
+| `pone.0085599.s003.csv` | S3 file of [doi:10.1371/journal.pone.0085599](https://doi.org/10.1371/journal.pone.0085599), sheet 1: the columns ProbeName and GeneSymbol | Gene names were stored as date serial numbers such as `41519` |
+
+Each extract keeps the first 120 to 150 rows that have a gene name, plus every
+damaged row. Sheets were turned into CSV by reading the workbook's stored values
+and number formats, which is what Excel shows and saves. They were downloaded
+from PubMed Central. Nothing else was changed.
