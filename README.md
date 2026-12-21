@@ -169,3 +169,53 @@ Not handled:
 - A stray opening quote that a later quote happens to close can't be detected.
 - Input from a pipe, because the file is read more than once.
 - Any single record over 64 million characters.
+
+## How AI was used
+
+I built silver-lining with one AI tool, Claude Code (Claude Opus), in VS Code.
+
+**What was mine.** The idea and the spec (`SILVER_LINING_SPEC.md`) are mine. So
+was the order of the work. I had Claude first check the spec against the Code
+Olympics brief and turn it into a phased plan (`BUILD_PLAN.md`). I then had it
+build one phase at a time. After the first build I asked whether it was ready to
+submit, and it listed what was missing. I then had it tested on real data, and
+finally asked for every edge case it could find, with accuracy put before the
+deadline.
+
+**What Claude did.** Claude wrote the code, the tests and most of the documents.
+It also ran the tests, made the commits and pushed them.
+
+**How I checked it.** I did not take the AI's own tests as proof. Its tests are
+built on its model of what Excel does, so they can only show that the tool
+agrees with that model. So I asked for a test on real files. Claude found eight
+supplementary workbooks from PLOS articles in which Excel had already damaged
+gene names. That test found real problems:
+
+- The first version repaired only 2 of the damaged cells. Excel had also written
+  SEPT2 as `Sep-02` (September 2002), in a workbook using Excel's 1904 date
+  system. Our model of Excel had never shown that form. After the gene detector
+  was rewritten around what the real files showed, it repaired 41 cells and
+  flagged 25. None of the 41 repairs was wrong.
+- Many damaged names sat in lists such as `TP53;MDM2`, which the detector had
+  missed.
+
+Extracts of three of those files are now part of the tests, so these results
+can't quietly get worse.
+
+**Guards against AI mistakes.** Three things in the design make an AI error
+less likely to reach your data:
+
+- A cell is repaired only if the repair can be proven, as described under
+  "How it decides". Anything less certain is flagged and left unchanged.
+- `tools/sabotage.py` breaks each of 75 rules on purpose and checks that some
+  test fails. This found tests that passed without checking anything, and rules
+  that never changed a result. Those tests were fixed and those rules removed.
+- Other mistakes were caught along the way. CI failed because Python 3.9 was not
+  available on the newest Ubuntu runner. Some of the AI's own tests were wrong.
+  Text with a no-break space was changed when it shouldn't have been. Each
+  mistake now has a test.
+
+**What is still unchecked.** The gene results come from real files. The other
+kinds of damage (ZIP codes, long numbers, codes, date serials and garbled text)
+have only been tested against the AI's model of Excel. `FIXTURES.md` explains
+how to make real Excel saves to check them.
