@@ -120,20 +120,30 @@ def as_serial(date: datetime.date, system: int = 1900) -> int | None:
 # What each byte becomes when UTF-8 is misread as Windows-1252. Windows passes
 # the five bytes that cp1252 leaves undefined through unchanged; Python rejects them.
 _MISREAD = tuple(bytes([b]).decode("cp1252", "ignore") or chr(b) for b in range(256))
-_MISREAD_BYTES = {character: b for b, character in enumerate(_MISREAD)}
+# The same for Mac Roman, the default of older Macs, which defines every byte.
+_MISREAD_MAC = tuple(bytes([b]).decode("mac_roman") for b in range(256))
+MISREAD_TABLES = {"Windows-1252": _MISREAD, "Mac Roman": _MISREAD_MAC}
+_MISREAD_BYTES = {name: {character: b for b, character in enumerate(table)}
+                  for name, table in MISREAD_TABLES.items()}
 
 
-def misread_utf8(text: str) -> str:
+def misread_utf8(text: str, encoding: str = "Windows-1252") -> str:
     """café -> cafÃ©: what UTF-8 text looks like when read as Windows-1252."""
-    return "".join(_MISREAD[b] for b in text.encode("utf-8"))
+    table = MISREAD_TABLES[encoding]
+    return "".join(table[b] for b in text.encode("utf-8"))
 
 
-def misread_bytes(text: str) -> bytes | None:
+def misread_bytes(text: str, encoding: str = "Windows-1252") -> bytes | None:
     """The bytes behind misread text, or None if it can't have been misread."""
     try:
-        return bytes(_MISREAD_BYTES[character] for character in text)
+        return bytes(_MISREAD_BYTES[encoding][character] for character in text)
     except KeyError:
         return None
+
+
+def misread_byte(character: str, encoding: str = "Windows-1252") -> int | None:
+    """The byte one misread character stands for."""
+    return _MISREAD_BYTES[encoding].get(character)
 
 
 def open_and_save(text: str) -> str:
