@@ -6,8 +6,9 @@
 What it does:
 
 1. Downloads the supplementary workbooks listed in
-   fixtures/published/workbooks.txt from PLOS (CC BY 4.0). A published study
-   found gene names turned into dates by Excel in every one of them. It also
+   fixtures/published/workbooks.txt from PLOS (CC BY 4.0). The survey
+   github.com/markziemann/GeneNameErrors2020 lists every one of them as having
+   gene names turned into dates by Excel. It also
    downloads the official gene tables of HGNC (human) and MGI (mouse). That is
    about 200 MB, kept in .real-data/ for the next run.
 2. Turns every sheet into CSV as Excel displays it, and runs silver-lining on it.
@@ -27,7 +28,6 @@ import argparse
 import collections
 import csv
 import datetime
-import io
 import math
 import os
 import re

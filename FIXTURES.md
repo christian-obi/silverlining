@@ -1,9 +1,12 @@
 # Real Excel fixtures
 
-These files show what Excel really does to a CSV. The detector rules are checked
-against them, so the damaged files must come from Excel and must never be edited.
+These files are meant to show what Excel really does to each kind of damage. The
+damaged files must come from Excel and must never be edited.
 
-**Status: waiting for the Excel files.** The clean files are ready.
+**Status: the Excel saves have not been made yet**, because no copy of Excel was
+available. The clean files are ready, and the steps below make the saves. Until
+then, the only real Excel damage the tool is tested against is the published
+gene tables described at the end of this file.
 
 ## Make the files (about 45 minutes)
 
@@ -107,5 +110,9 @@ publication. `tests/test_published.py` checks every finding in them.
 
 Each extract keeps the first 120 to 150 rows that have a gene name, plus every
 damaged row. Sheets were turned into CSV by reading the workbook's stored values
-and number formats, which is what Excel shows and saves. They were downloaded
-from PubMed Central. Nothing else was changed.
+and number formats, which is what Excel shows and saves. The workbooks were
+downloaded from the PLOS journal websites. Nothing else was changed.
+
+The full set of 87 workbooks used for the precision figures in the README is
+listed in `fixtures/published/workbooks.txt`. `python3 tools/measure_real_data.py`
+downloads and checks them all.

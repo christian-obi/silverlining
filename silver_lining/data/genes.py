@@ -1,7 +1,7 @@
 """Gene symbols that Excel reads as dates, and their current names.
 
-In 2020 the HGNC, the official gene-naming body, renamed these genes because
-Excel kept damaging them. Checked against the HGNC complete set, 19 Dec 2026.
+The HGNC, the official gene-naming body, has renamed these genes, most of them
+in 2020 because Excel kept damaging them. Checked against the HGNC complete set, 19 Dec 2026.
 """
 
 from __future__ import annotations

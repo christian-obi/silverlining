@@ -24,7 +24,7 @@ against what is written here.
 | Every test | `python3 -m unittest discover -s tests -v` | 25 s | `OK` for 208 tests. No network needed |
 | Precision on real data | `python3 tools/measure_real_data.py` | 5 to 10 min | The table below. It downloads about 200 MB the first time. Add `--limit 10` for a 1-minute sample |
 
-`python3 tools/sabotage.py` (about 3 minutes) breaks each of 74 rules one at a
+`python3 tools/sabotage.py` (a few minutes) breaks each of 74 rules one at a
 time, and checks that a test fails every time.
 
 Where to find each claim:
@@ -41,8 +41,11 @@ Where to find each claim:
 ## Precision on real data
 
 `python3 tools/measure_real_data.py` uses 87 supplementary workbooks from PLOS
-journals (CC BY 4.0). A published study had found gene names turned into dates
-by Excel in each of them. Between them they hold 248 sheets with data.
+journals (CC BY 4.0). Each one is listed as having gene names turned into dates
+by Excel in [GeneNameErrors2020](https://github.com/markziemann/GeneNameErrors2020),
+a survey of published papers by Mark Ziemann's lab. 79 were drawn at random from
+the 579 PLOS `.xlsx` files on that list. The other 8 were used while the gene rules
+were being developed. Between them they hold 248 sheets with data.
 
 | Result | Count |
 |---|---|
@@ -66,7 +69,7 @@ by Excel in each of them. Between them they hold 248 sheets with data.
   not reported. All of them are Entrez gene IDs such as `30009`, and leaving
   them alone is correct.
 - **Clean files.** The tool also scanned the HGNC and MGI tables themselves,
-  over 300,000 rows that Excel never touched. It reported nothing.
+  about 250,000 rows that Excel never touched. It reported nothing.
 - **What this doesn't cover.** These files hold gene damage only. The other
   kinds of damage have been tested only against our own model of Excel.
 
@@ -115,7 +118,7 @@ need 0.90 by default.
 |---|---|
 | 0.99 | One possible original, and the column itself proves the type |
 | 0.95 | One possible original, with strong but indirect evidence |
-| 0.90 | One possible original, but it relies on a header or a less usual date form |
+| 0.90 | One possible original, but it relies on a header, a less usual date form, or other serials in the column |
 | 0.70 | Plausible. Flagged, unless you lower `--min-confidence` |
 | 0.50 | Several possible originals. Never repaired |
 
@@ -149,8 +152,10 @@ need 0.90 by default.
 - An ID that really ends in `000`, among IDs cut to end that way, is flagged too.
 - `03/04/2024` may be day or month first. If no date in the column settles it, its
   serials are flagged with both answers.
-- Excel has two date systems, four years apart. If a serial fits the column in
-  both, it is flagged. Dates in the older 1904 system are only flagged.
+- Excel has two date systems, four years apart. In a date column, a serial that
+  fits the column's dates in both is flagged, and one that fits only the older 1904
+  system is flagged too. A gene serial is repaired in either system once other
+  serials in the column show which one Excel used.
 - A gene serial for a date after next year is left alone. Excel stores the day a
   name was typed, so a future date is more likely an ID, such as Entrez 50649.
 - Serials under 10000 (before May 1927) are only flagged, and numbers from 1500 to
@@ -167,7 +172,7 @@ need 0.90 by default.
 python3 -m unittest discover -s tests -v
 ```
 
-This takes about 30 seconds. Beyond examples of each kind of damage, the suite:
+This takes about 25 seconds. Beyond examples of each kind of damage, the suite:
 
 - damages and fixes 300 random tables, and checks that no clean cell changes, no
   damage is missed outside the limits listed here, and every other byte is intact;
@@ -249,27 +254,28 @@ gene names. That test found real problems:
   system. Our model of Excel had never shown that form. After the gene detector
   was rewritten around what the real files showed, it repaired 41 cells and
   flagged 25. None of the 41 repairs was wrong.
-- A wider test on 87 workbooks found two more problems. The old symbol SEP15 was
-  not known. Some Entrez gene IDs were flagged as dates from 2038. Both are
-  fixed. The results are at the top of this README.
 - Many damaged names sat in lists such as `TP53;MDM2`, which the detector had
   missed.
+- A wider test on 87 workbooks found two more problems. The old symbol SEP15 was
+  not known. Some Entrez gene IDs were flagged as dates from 2038. Both are
+  fixed. The results are near the top of this README.
 
 Extracts of three of those files are now part of the tests, so these results
 can't quietly get worse.
 
-**Guards against AI mistakes.** Three things in the design make an AI error
-less likely to reach your data:
+**Guards against AI mistakes.** Two things make an AI error less likely to reach
+your data:
 
 - A cell is repaired only if the repair can be proven, as described under
   "How it decides". Anything less certain is flagged and left unchanged.
 - `tools/sabotage.py` breaks each of 74 rules on purpose and checks that some
-  test fails. This found tests that passed without checking anything, and rules
-  that never changed a result. Those tests were fixed and those rules removed.
-- Other mistakes were caught along the way. CI failed because Python 3.9 was not
-  available on the newest Ubuntu runner. Some of the AI's own tests were wrong.
-  Text with a no-break space was changed when it shouldn't have been. Each
-  mistake now has a test.
+  test fails. It found rules that no test checked, and rules that never changed
+  a result. Tests were added for the first kind, and the second kind was removed.
+
+Other mistakes were caught along the way. CI failed because Python 3.9 was not
+available on the newest Ubuntu runner. Some of the AI's own tests were wrong.
+Text with a no-break space was changed when it shouldn't have been. Each of
+these now has a test.
 
 **What is still unchecked.** The gene results come from real files. The other
 kinds of damage (ZIP codes, long numbers, codes, date serials and garbled text)

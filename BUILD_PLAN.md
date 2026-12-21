@@ -1,5 +1,22 @@
 # silver-lining: build plan
 
+> **This is the plan as written before any code, kept as a record.** The finished
+> tool is described in [README.md](README.md), which is the reference wherever the
+> two differ. The main differences:
+>
+> - Tests on real published files showed more forms of gene damage. Gene columns
+>   now also repair `Sep-02` (month and year), dates written in other languages,
+>   `SEP15`, gene lists such as `TP53;MDM2`, and serials. A serial is repaired
+>   when other serials in the column show which date system and year Excel used.
+>   Otherwise it is flagged.
+> - Garbled text is undone one character sequence at a time. Text read as Mac Roman
+>   is recognised too.
+> - ZIP+4 codes, 2-digit state FIPS codes, lowercase codes such as `2e5`, 22 date
+>   formats, dates with times and Excel's `sep=;` line were added.
+> - Phase 1 did not happen as planned, because no copy of Excel was available.
+>   Real files damaged by Excel were taken from published papers instead. See
+>   "Precision on real data" in the README.
+
 Written 19 Dec 2026, 15:45 UTC. Deadline: **21 Dec 2026, 18:00 UTC**. No code exists yet.
 
 `SILVER_LINING_SPEC.md` stays the product description. **Where the two disagree, this plan wins.** Section 2 lists every disagreement and why.

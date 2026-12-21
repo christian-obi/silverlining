@@ -16,7 +16,6 @@ from silver_lining import excel
 from silver_lining.data.genes import DATE_LIKE_ALIASES, MODERN_SYMBOLS, known_symbols
 from silver_lining.findings import AMBIGUOUS, HEADER, PROVEN, STRONG, WEAK, Verdict
 from silver_lining.profiler import ColumnProfile
-from silver_lining.shapes import shape_of
 
 KIND = "gene_date"
 MIN_SYMBOL_SHARE = 0.60  # share of distinct non-date names that are known symbols
