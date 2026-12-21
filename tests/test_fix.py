@@ -77,6 +77,14 @@ class FixTests(TempFolderTestCase):
         self.assertIn("1 repaired, 1 flagged", result.stdout)
         self.assertEqual(self.read(out).decode(), content.replace("2-Sep", "SEPT2"))
 
+    def test_sep_line_is_kept(self):
+        genes = ["TP53", "EGFR", "MYC", "KRAS", "PTEN", "AKT1", "TNF", "IL6"]
+        content = "sep=;\r\nsymbol;n\r\n" + "".join(f"{g};1,5\r\n" for g in genes) + "2-Sep;2\r\n"
+        source, out = self.write(content), self.path("out.csv")
+        result = run_cli("fix", source, "-o", out)
+        self.assertIn("1 repaired", result.stdout)
+        self.assertEqual(self.read(out).decode(), content.replace("2-Sep", "SEPT2"))
+
     def test_spaces_around_values_are_kept(self):
         content = ("symbol,zip\n" + "".join(f"{g}, 1000{i}\n" for i, g in enumerate(
             ["TP53", "EGFR", "MYC", "KRAS", "PTEN", "AKT1", "TNF", "IL6"])) + " 2-Sep , 07030\n"

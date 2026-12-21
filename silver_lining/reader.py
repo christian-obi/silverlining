@@ -34,6 +34,8 @@ BINARY_CHECK_BYTES = 8 * 1024
 MAX_CONTROL_SHARE = 0.02  # more control characters than this means binary
 BOM = "\ufeff"
 
+# Excel's own way to name the delimiter, on a line of its own before the data
+_SEP_LINE = re.compile(r"sep=([^\r\n\"])(?:\r\n|\n|\r|$)")
 _MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
 # Numbers, dates and scientific notation: things a header cell rarely holds.
 _LOOKS_LIKE_DATA = re.compile(
@@ -158,8 +160,9 @@ class Table:
     """A CSV file on disk whose format is known. Create it with open_table()."""
 
     def __init__(self, path: str, encoding: Encoding, delimiter: str, has_header: bool,
-                 first_fields: list[str]):
+                 first_fields: list[str], sep_line: bool = False):
         self.path = path
+        self.sep_line = sep_line  # the file starts with Excel's "sep=;" line
         self.encoding = encoding
         self.delimiter = delimiter
         self.has_header = has_header
@@ -183,7 +186,7 @@ class Table:
         row = 0 if self.has_header else 1
         with _open_text(self.path, self.encoding) as file:
             for line, fields, ending in _checked(split_records(file, self.delimiter)):
-                if fields == [""]:
+                if fields == [""] or (line == 1 and self.sep_line):
                     yield Record(line, None, fields, ending)
                 else:
                     yield Record(line, row, fields, ending)
@@ -223,17 +226,20 @@ def open_table(path: str, delimiter: str | None = None, header: bool | None = No
         encoding = detect_encoding(path)
     except OSError as error:
         raise InputError(f"cannot read {path}: {error.strerror}") from error
-    if delimiter is None:
-        with _open_text(path, encoding) as file:
-            delimiter = detect_delimiter(next(_checked(iter([file.read(SAMPLE_CHARS)]))))
     with _open_text(path, encoding) as file:
-        records = (fields for _, fields, _ in _checked(split_records(file, delimiter))
-                   if fields != [""])
+        sample = next(_checked(iter([file.read(SAMPLE_CHARS)])))
+    declared = _SEP_LINE.match(sample)
+    if delimiter is None:
+        delimiter = declared[1] if declared else detect_delimiter(sample)
+    sep_line = bool(declared) and declared[1] == delimiter
+    with _open_text(path, encoding) as file:
+        records = (fields for line, fields, _ in _checked(split_records(file, delimiter))
+                   if fields != [""] and not (line == 1 and sep_line))
         start = list(itertools.islice(records, HEADER_SAMPLE_ROWS + 1)) or [[""]]
     first = start[0]
     if header is None:
         header = looks_like_header(first, start[1:])
-    return Table(path, encoding, delimiter, header, first)
+    return Table(path, encoding, delimiter, header, first, sep_line)
 
 
 def _check_file(path: str) -> None:

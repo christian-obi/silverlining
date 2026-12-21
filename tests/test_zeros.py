@@ -93,3 +93,31 @@ class HeaderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OtherCodeWidthTests(unittest.TestCase):
+    """ZIP+4 saved without its hyphen, and two-digit state FIPS codes."""
+
+    PLUS4 = ["100011234", "902105678", "606019999", "733010001", "331011111",
+             "981012222", "303013333", "802024444", "752015555"]
+
+    def test_zip_plus_4(self):
+        self.assertEqual(result("21341234", self.PLUS4, header="zip"), ("021341234", 0.90))
+        self.assertEqual(result("5011234", self.PLUS4, header="zip"), ("005011234", 0.90))
+
+    def test_zips_mixed_with_zip_plus_4(self):
+        mixed = self.PLUS4 + FULL
+        self.assertEqual(result("2134", mixed, header="zip"), ("02134", 0.90))
+        self.assertEqual(result("21341234", mixed, header="zip"), ("021341234", 0.90))
+        self.assertIsNone(result("90210", mixed, header="zip"))
+
+    def test_nine_digits_need_a_zip_header(self):
+        self.assertIsNone(result("21341234", self.PLUS4, header="postcode"))
+
+    def test_state_fips(self):
+        states = ["12", "36", "48", "06", "53", "17", "13", "39", "26"]
+        self.assertEqual(result("6", states, header="state_fips"), ("06", 0.90))
+        self.assertIsNone(result("6", states, header="state"))
+
+    def test_state_codes_in_a_county_column_are_left_alone(self):
+        self.assertIsNone(result("12", FULL, header="fips"))

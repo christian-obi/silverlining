@@ -21,9 +21,10 @@ MAX_SHORT_PER_WITNESS = 10  # about 1 code in 10 starts with 0, so expect no mor
 MIN_HEADER_SHARE = 0.25  # full-width codes, when the header is the evidence
 MAX_MISSING_ZEROS = 2
 
-CODE_WIDTH = 5  # ZIP and county FIPS codes
-# The smallest real code. Anything lower can't be a damaged one.
-ZIP_MINIMUM, FIPS_MINIMUM = 501, 1001
+# What a header allows: code width -> the smallest real code of that width.
+# Anything lower can't be a damaged one.
+ZIP_WIDTHS = {5: 501, 9: 501_0000}  # ZIP, and ZIP+4 saved without its hyphen
+FIPS_WIDTHS = {5: 1001, 2: 1}  # county, and state
 _POSTAL_WORDS = {"postcode", "postal", "plz"}  # five digits in some countries only
 
 
@@ -42,16 +43,21 @@ def detect(column: ColumnProfile):
     width = max(widths)
     share = widths[width] / digits
     short = digits - widths[width]
-    if not short or width < MIN_WIDTH or set(with_zero) - {width}:
+    if not short or set(with_zero) - {width}:
         return None  # nothing is short, or codes of different widths are mixed
 
     witnesses = with_zero.get(width, 0)
-    header, minimum = _header_evidence(column.name)
+    header, allowed = _header_evidence(column.name)
+    if width < MIN_WIDTH and width not in allowed:
+        return None
+    header_fits = header and width in allowed
+    if not header_fits:
+        allowed = {width: 0}
     options = []
-    if witnesses and share >= MIN_FULL_WIDTH_SHARE:
+    if witnesses and share >= MIN_FULL_WIDTH_SHARE and width >= MIN_WIDTH:
         options.append((STRONG if short <= MAX_SHORT_PER_WITNESS * witnesses else WEAK,
                         f"{witnesses} of the {width}-digit codes in this column start with 0"))
-    if header and width == CODE_WIDTH:
+    if header_fits:
         options.append((header if share >= MIN_HEADER_SHARE else WEAK,
                         f"the header suggests {width}-digit codes, and {share:.0%} have that length"))
     if not options:
@@ -59,12 +65,17 @@ def detect(column: ColumnProfile):
     confidence, evidence = max(options)
 
     def judge(value: str) -> Verdict | None:
-        if not (value.isascii() and value.isdigit()) or len(value) >= width:
+        if not (value.isascii() and value.isdigit()) or len(value) in allowed:
+            return None  # a full code of some width the column holds
+        fits = [w for w in allowed if len(value) < w <= width]
+        if not fits:
             return None
-        candidates = explain(value, [value.zfill(width)], excel.as_integer)
+        full = min(fits)  # 2134 in a ZIP+4 column is a ZIP, not a ZIP+4
+        minimum = allowed[full]
+        candidates = explain(value, [value.zfill(full)], excel.as_integer)
         if not candidates:
             return None
-        missing = width - len(value)
+        missing = full - len(value)
         if missing > MAX_MISSING_ZEROS:
             doubt = f", but losing {missing} zeros is unusual"
         elif int(value) < minimum:
@@ -79,11 +90,11 @@ def detect(column: ColumnProfile):
     return judge
 
 
-def _header_evidence(name: str) -> tuple[float, int]:
-    """Confidence given by a header, and the smallest code it allows."""
+def _header_evidence(name: str) -> tuple[float, dict[int, int]]:
+    """Confidence given by a header, and the code widths it allows."""
     word = subject(name, ("code", "codes"))
     if word in ("zip", "zips", "zipcode", "zipcodes"):
-        return HEADER, ZIP_MINIMUM
+        return HEADER, ZIP_WIDTHS
     if word == "fips":
-        return HEADER, FIPS_MINIMUM
-    return (WEAK, 0) if word in _POSTAL_WORDS else (0.0, 0)
+        return HEADER, FIPS_WIDTHS
+    return (WEAK, {5: 0}) if word in _POSTAL_WORDS else (0.0, {})

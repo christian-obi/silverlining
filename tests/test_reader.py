@@ -201,6 +201,33 @@ class DialectTests(TempFolderTestCase):
                 self.assertEqual(open_table(self.write(text + "\nx\n")).columns, expected)
 
 
+class SepLineTests(TempFolderTestCase):
+    """Excel's "sep=;" first line names the delimiter and is not data."""
+
+    def test_sep_line(self):
+        for content, delimiter in (("sep=;\r\nname;n\r\nbob;1\r\n", ";"),
+                                   ("sep=,\nname,n\nbob,1\n", ","),
+                                   ("sep=\t\nname\tn\nbob\t1\n", "\t"),
+                                   ("\ufeffsep=|\nname|n\nbob|1\n", "|")):
+            with self.subTest(content):
+                table = open_table(self.write(content))
+                self.assertEqual(table.delimiter, delimiter)
+                self.assertTrue(table.has_header)
+                self.assertEqual(table.columns, ["name", "n"])
+                rows = [r.row for r in table.records()]
+                self.assertEqual(rows, [None, 0, 1])
+
+    def test_given_delimiter_wins(self):
+        table = open_table(self.write("sep=;\na,b\n1,2\n"), delimiter=",")
+        self.assertFalse(table.sep_line)
+        self.assertEqual(table.columns, ["sep=;"])
+
+    def test_only_a_whole_first_line_counts(self):
+        for content in ("sep=;x\na;b\n", "name\nsep=;\n", "sep=\na,b\n"):
+            with self.subTest(content):
+                self.assertFalse(open_table(self.write(content)).sep_line)
+
+
 class RowTests(TempFolderTestCase):
     def test_header_and_blank_lines_are_not_counted_as_rows(self):
         table = open_table(self.write("\nh,i\n\na,b\n\nc,d\n"))

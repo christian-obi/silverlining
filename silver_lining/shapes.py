@@ -17,7 +17,7 @@ _DATE_STYLES = {
     "day-month-year": re.compile(rf"{_DAY}-{_MONTH}-(?:[0-9]{{2}}|[0-9]{{4}})"),
 }
 _SCIENTIFIC = re.compile(r"-?[0-9](?:\.([0-9]+))?[Ee]\+([0-9]{2,3})")
-_CODE = re.compile(r"([0-9]+)[A-Z]([0-9]+)")
+_CODE = re.compile(r"([0-9]+)([A-Za-z])([0-9]+)")
 _NUMBER = re.compile(r"[-+]?(?:[0-9][0-9,]*\.?[0-9]*|\.[0-9]+)(?:[Ee]-?[0-9]+)?")
 
 
@@ -30,6 +30,7 @@ class Shape(NamedTuple):
     leading_zero: bool = False  # integers only
     zero_tail: bool = False  # integers over 15 digits whose extra digits are all 0
     round: bool = False  # the same, but with at least three more zeros before that
+    lower: bool = False  # codes whose letter is lower case
 
 
 TEXT = Shape("text")
@@ -49,7 +50,7 @@ def shape_of(value: str) -> Shape:
         return Shape("scientific", int(match[2]), len(match[1] or ""))
     match = _CODE.fullmatch(value)
     if match:
-        return Shape("code", len(match[1]), len(match[2]))
+        return Shape("code", len(match[1]), len(match[3]), lower=match[2].islower())
     for style, pattern in _DATE_STYLES.items():
         if pattern.fullmatch(value):
             return Shape("date", 0, style)

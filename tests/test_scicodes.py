@@ -70,3 +70,21 @@ class CodeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LetterCaseTests(unittest.TestCase):
+    """Excel reads 2e5 as a number too, so the case comes from the column."""
+
+    LOWER = [code.lower() for code in ONE_ONE]
+
+    def test_lower_case_codes(self):
+        verdict = judge("2.00E+05", self.LOWER)
+        self.assertEqual((verdict.repaired, verdict.confidence), ("2e5", 0.95))
+
+    def test_both_cases_in_the_column_is_ambiguous(self):
+        verdict = judge("2.00E+05", ONE_ONE + self.LOWER)
+        self.assertIsNone(verdict.repaired)
+        self.assertEqual(set(verdict.candidates), {"2E5", "2e5"})
+
+    def test_excel_reads_lower_case_e(self):
+        self.assertEqual(excel.as_scientific("2e5"), "2.00E+05")
