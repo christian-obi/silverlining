@@ -12,14 +12,39 @@ Flagged   1-Mar              could be MARCH1 or MARC1, so it is left alone
 
 **Status: in progress.** All seven kinds of damage below are covered.
 
-**On real published data.** Eight supplementary workbooks from PLOS articles
-had gene names that Excel had turned into dates. silver-lining reported 66 of
-those cells. It repaired 41, and every one of those repairs was right. It
-flagged the other 25 for a person to check, because each could be more than one
-gene or the evidence was too weak. No other cell was changed or flagged.
-Extracts of three of the files are part of the tests
-(see [FIXTURES.md](FIXTURES.md)). The other kinds of damage have only been
-tested against our own model of Excel, not against files saved by a real Excel.
+**Measured on real published data.** The test used 87 supplementary workbooks
+from PLOS journals. A published study had found gene names turned into dates by
+Excel in each of them. The workbooks have 250 sheets.
+
+| Result | Count |
+|---|---|
+| Cells repaired | 1,352 |
+| Repairs that could be checked against independent evidence | 302 |
+| Checked repairs that were wrong | **0** |
+| Unchecked repairs that create a symbol already in the column | 0 |
+| Cells flagged and left unchanged | 273 |
+| Flags whose true gene could be checked | 42 |
+| Checked flags that listed the true gene | 42 |
+| Findings of any other kind (ZIP codes, numbers, text) | 0 |
+| Damaged cells missed in gene columns | 0 found |
+
+- **Checking a repair.** A repair was checked against the gene's ID in the same
+  row (Ensembl, UniProt, RefSeq or Entrez), mapped through the HGNC and MGI gene
+  tables. A gene description such as "septin 6" counted too. No checked repair
+  was wrong. If the true error rate were 1% or more, finding no errors in 302
+  checked repairs would happen less than 5% of the time.
+- **Unchecked repairs.** The other repairs are in plain gene lists with no ID
+  to check against. Most are `2-Sep`-style cells that only one gene can explain.
+- **Missed cells.** Every number in the gene columns that looked like a date
+  serial but was not reported turned out to be an Entrez gene ID. Leaving those
+  alone is correct.
+- **Clean files.** The tool also scanned the HGNC and MGI tables themselves,
+  over 300,000 clean rows. It reported nothing.
+- **What this doesn't cover.** These files hold gene damage only. The other
+  kinds of damage have been tested only against our own model of Excel.
+
+The workbooks are listed in `fixtures/published/workbooks.txt`. Extracts of three
+of them are part of the tests (see [FIXTURES.md](FIXTURES.md)).
 
 **Discipline:** Precision (Code Olympics Winter Championship 2026).
 
@@ -100,6 +125,8 @@ need 0.90 by default.
   serials are flagged with both answers.
 - Excel has two date systems, four years apart. If a serial fits the column in
   both, it is flagged. Dates in the older 1904 system are only flagged.
+- A gene serial for a date after next year is left alone. Excel stores the day a
+  name was typed, so a future date is more likely an ID, such as Entrez 50649.
 - Serials under 10000 (before May 1927) are only flagged, and numbers from 1500 to
   2100 are taken as years. Serials with a time of day (`45352.5`) are only flagged,
   with the time they most likely stood for, because Excel may have rounded it.
@@ -196,6 +223,9 @@ gene names. That test found real problems:
   system. Our model of Excel had never shown that form. After the gene detector
   was rewritten around what the real files showed, it repaired 41 cells and
   flagged 25. None of the 41 repairs was wrong.
+- A wider test on 87 workbooks found two more problems. The old symbol SEP15 was
+  not known. Some Entrez gene IDs were flagged as dates from 2038. Both are
+  fixed. The results are at the top of this README.
 - Many damaged names sat in lists such as `TP53;MDM2`, which the detector had
   missed.
 

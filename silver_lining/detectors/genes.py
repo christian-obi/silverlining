@@ -46,7 +46,10 @@ _DAY_MONTH_YEAR = re.compile(rf"([0-9]{{1,2}}){_GAP}{_WORD}{_GAP}([0-9]{{2}}|[0-
 _NUMERIC = re.compile(r"([0-9]{1,4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,4})")
 
 # Excel puts the year in which the file was opened, so only recent serials count.
-FIRST_YEAR, LAST_YEAR = 2000, 2040
+FIRST_YEAR = 2000
+# Excel stores a gene as a day of the year the file is edited in, never a later
+# year. 50649 is an Entrez ID, not 1 September 2038.
+LAST_YEAR = datetime.date.today().year + 1
 _EPOCHS = {1900: datetime.date(1899, 12, 30), 1904: datetime.date(1904, 1, 1)}
 
 

@@ -58,11 +58,17 @@ class RepairTests(unittest.TestCase):
                 self.assertEqual(sorted(verdict.candidates), sorted(candidates))
 
     def test_dates_that_match_no_official_symbol_are_flagged(self):
-        for value, hint in (("15-Sep", "SEP15"), ("4-Oct", "OCT4"), ("15-Jun", "no official")):
+        for value, hint in (("4-Oct", "OCT4"), ("2-Dec", "DEC2"), ("15-Jun", "no official")):
             with self.subTest(value=value):
                 verdict = judge(value)
                 self.assertEqual((verdict.repaired, verdict.candidates), (None, ()))
                 self.assertIn(hint, verdict.reason)
+
+    def test_sep15(self):
+        """Only ever one gene, SELENOF. Real files show it as September 2015."""
+        for value in ("Sep-15", "15-Sep"):
+            with self.subTest(value):
+                self.assertEqual(judge(value).repaired, "SEP15")
 
     def test_ordinary_values_are_left_alone(self):
         for value in ("TP53", "SEPT2", "Sept2", "SEPTIN2", "unknown", "7157", "90210",
@@ -72,14 +78,16 @@ class RepairTests(unittest.TestCase):
 
     def test_serials_only_count_for_recent_years(self):
         # Each serial is also read in the 1904 system, four years and a day later.
-        for year, found in ((1990, False), (2000, True), (2036, True), (2045, False)):
+        this_year = datetime.date.today().year
+        for year, found in ((1990, False), (2000, True), (this_year, True),
+                            (this_year + 2, False), (2038, False)):
             with self.subTest(year=year):
                 serial = str(excel.as_serial(datetime.date(year, 9, 2)))
                 self.assertEqual(judge(serial) is not None, found)
 
     def test_a_single_serial_is_ambiguous(self):
-        # 46267 is 2026-09-02 in the usual date system and 2030-09-03 in the 1904 one.
-        verdict = judge("46267")
+        # 41519 is 2013-09-02 in the usual date system and 2017-09-03 in the 1904 one.
+        verdict = judge("41519")
         self.assertEqual((verdict.repaired, verdict.candidates), (None, ("SEPT2", "SEPT3")))
 
     def test_one_serial_does_not_settle_itself(self):
@@ -150,7 +158,8 @@ class DataTests(unittest.TestCase):
     def test_every_symbol_in_the_table_is_official_and_becomes_a_date(self):
         for former, modern in MODERN_SYMBOLS.items():
             with self.subTest(former):
-                self.assertIn(former, known_symbols())
+                if former != "SEP15":  # HGNC lists it as an alias, of SELENOF only
+                    self.assertIn(former, known_symbols())
                 self.assertIn(modern, known_symbols())
                 self.assertIsNotNone(excel.as_date(former))
                 self.assertIsNone(excel.as_date(modern))

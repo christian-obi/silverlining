@@ -17,11 +17,14 @@ MODERN_SYMBOLS = {
     "MARC1": "MTARC1",  # becomes 1-Mar, just like MARCH1
     "MARC2": "MTARC2",
     "DEC1": "DELEC1",
+    # Renamed in 2016, and only ever this one gene. Excel stores it as
+    # September 2015, shown as Sep-15.
+    "SEP15": "SELENOF",
 }
 
 # Unofficial names that also become dates. Several genes share some of them, so
 # they are mentioned in reports but never used for a repair.
-DATE_LIKE_ALIASES = ("SEP15", "DEC2", "OCT1", "OCT2", "OCT3", "OCT4", "OCT6", "OCT7", "OCT11",
+DATE_LIKE_ALIASES = ("DEC2", "OCT1", "OCT2", "OCT3", "OCT4", "OCT6", "OCT7", "OCT11",
                      "APR1", "APR2", "APR3", "APR5", "FEB3", "FEB4", "NOV1")
 
 

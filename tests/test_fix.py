@@ -136,7 +136,7 @@ class FixTests(TempFolderTestCase):
     def test_damaged_fixtures_are_restored_except_for_known_limits(self):
         """Simulated damage only. Real Excel files are checked separately."""
         # Ambiguous symbols and unofficial aliases stay flagged.
-        genes = {"MARCH1", "MARCH2", "MARC1", "MARC2", "SEP15", "DEC2", "OCT4", "APR3",
+        genes = {"MARCH1", "MARCH2", "MARC1", "MARC2", "DEC2", "OCT4", "APR3",
                  "FEB3", "NOV1"}
         limits = {
             "genes": {"human_symbol": genes, "mouse_symbol": {g.capitalize() for g in genes}},
