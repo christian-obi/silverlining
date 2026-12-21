@@ -51,6 +51,13 @@ class BasicTests(CliTestCase):
         self.assertEqual((explicit.returncode, explicit.stdout, explicit.stderr),
                          (implied.returncode, implied.stdout, implied.stderr))
 
+    def test_columns_too_short_to_judge_are_named(self):
+        """Two values can't show what a column is, so 'no damage' would overclaim."""
+        result = run_cli("scan", self.input)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("2 columns had fewer than 8 values, too few to judge", result.stdout)
+        self.assertIn("No damage found in the columns that were checked.", result.stdout)
+
     def test_debug_adds_a_traceback(self):
         missing = self.path("missing.csv")
         self.assertNotIn("Traceback", run_cli("scan", missing).stderr)

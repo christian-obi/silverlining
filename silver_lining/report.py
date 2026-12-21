@@ -8,7 +8,7 @@ from collections import Counter
 
 from silver_lining import __version__
 from silver_lining.findings import Finding
-from silver_lining.profiler import TableProfile
+from silver_lining.profiler import MIN_VALUES, TableProfile
 from silver_lining.reader import Table
 from silver_lining.repair import atomic_writer
 
@@ -95,8 +95,14 @@ class Report:
         if not profile.rows:
             return "\n".join(lines + ["", "The file has no data rows."])
         lines += [""] + self._column_lines(command) + [""]
+        unjudged = sum(not column.judged for column in profile.columns)
+        if unjudged:
+            lines.append(f"{_count(unjudged, 'column')} had fewer than {MIN_VALUES} values, "
+                         f"too few to judge, so {'it was' if unjudged == 1 else 'they were'} "
+                         f"not checked.")
         if not self.damaged_cells:
-            return "\n".join(lines + ["No damage found."])
+            return "\n".join(lines + ["No damage found in the columns that were checked."
+                                       if unjudged else "No damage found."])
         repairable, flagged = sum(self.repairable.values()), sum(self.flagged.values())
         done = "repaired" if command == "fix" else "repairable"
         lines.append(f"{_count(self.damaged_cells, 'damaged cell')}: {repairable:,} {done}, "

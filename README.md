@@ -23,7 +23,7 @@ against what is written here.
 | What it shows | Command | Time | Expected result |
 |---|---|---|---|
 | The tool working | `python3 -m silver_lining fix examples/demo.csv -o repaired.csv` | 1 s | `24 damaged cells: 23 repaired, 1 flagged`. Compare `repaired.csv` with `examples/demo.clean.csv`. Only `1-Mar` differs: it could be MARCH1 or MARC1, so it is left alone |
-| Every test | `python3 -m unittest discover -s tests -v` | 25 s | `OK` for 208 tests. No network needed |
+| Every test | `python3 -m unittest discover -s tests -v` | 25 s | `OK` for 209 tests. No network needed |
 | Precision on real data | `python3 tools/measure_real_data.py` | 5 to 10 min | The table below. It downloads about 200 MB the first time. Add `--limit 10` for a 1-minute sample |
 
 `python3 tools/sabotage.py` (a few minutes) breaks each of 74 rules one at a
@@ -123,6 +123,25 @@ need 0.90 by default.
 | 0.90 | One possible original, but it relies on a header, a less usual date form, or other serials in the column |
 | 0.70 | Plausible. Flagged, unless you lower `--min-confidence` |
 | 0.50 | Several possible originals. Never repaired |
+
+## Key decisions
+
+- **A wrong repair is worse than a missed one.** A repair is written only when
+  exactly one original value explains the damage. Anything less certain is
+  flagged with every candidate and left as it is.
+- **Nothing else changes.** silver-lining has its own CSV reader, because
+  Python's `csv` module loses the original quoting. Every byte outside a repaired
+  cell stays the same. The input file is never written to, and the output is
+  written to a temporary file first and then moved into place.
+- **Count every value, not a sample.** The cell that settles a column can be
+  anywhere, so every value is counted. Memory still depends on the number of
+  columns, not rows.
+- **Fixed confidence scores, not probabilities.** Each score stands for a kind
+  of evidence, so the same evidence always gives the same answer.
+- **Standard library only, Python 3.9 or newer.** Nothing to install, and the
+  tool never uses the network.
+- **Test against real damage, not only our own model.** Published tables that
+  Excel damaged are part of the tests and of the precision figures above.
 
 ## Damage it can't settle
 
